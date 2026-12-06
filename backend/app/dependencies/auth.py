@@ -1,0 +1,53 @@
+from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from jose import JWTError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.dependencies.db import get_db
+from app.models.user import User, UserRole
+from app.services.auth_service import decode_access_token, get_user_by_id
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+
+
+async def get_current_user(
+    token: str = Depends(oauth2_scheme),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    credentials_exc = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        payload = decode_access_token(token)
+        user_id: str = payload.get("sub")
+        if user_id is None:
+            raise credentials_exc
+    except JWTError:
+        raise credentials_exc
+
+    user = await get_user_by_id(db, user_id)
+    if user is None or not user.is_active:
+        raise credentials_exc
+    return user
+
+
+async def require_instructor(current_user: User = Depends(get_current_user)) -> User:
+    """Dependency that rejects non-instructors with 403."""
+    if current_user.role != UserRole.instructor:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Instructor access required",
+        )
+    return current_user
+
+
+async def require_learner(current_user: User = Depends(get_current_user)) -> User:
+    """Dependency that rejects non-learners with 403."""
+    if current_user.role != UserRole.learner:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Learner access required",
+        )
+    return current_user
