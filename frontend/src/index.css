@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { font-family: 'Inter', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  body { @apply bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50; }
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-thumb { @apply bg-zinc-300 dark:bg-zinc-700 rounded-full; }
+}
+
+@layer components {
+  /* Layout */
+  .card   { @apply bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5; }
+  .card-sm{ @apply bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg p-4; }
+
+  /* Buttons */
+  .btn         { @apply inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer; }
+  .btn-primary { @apply bg-brand-600 text-white hover:bg-brand-700; }
+  .btn-secondary{ @apply bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800; }
+  .btn-ghost   { @apply text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-100; }
+  .btn-emerald { @apply bg-emerald-500 text-white hover:bg-emerald-600; }
+  .btn-sm      { @apply px-3 py-1.5 text-xs rounded-md; }
+  .btn-icon    { @apply w-8 h-8 p-0 justify-center rounded-lg; }
+  .btn-icon-sm { @apply w-7 h-7 p-0 justify-center rounded-md; }
+
+  /* Form */
+  .field { @apply w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all; }
+
+  /* Tags / badges */
+  .tag         { @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium; }
+  .tag-indigo  { @apply bg-brand-50 dark:bg-brand-700/20 text-brand-700 dark:text-brand-300; }
+  .tag-emerald { @apply bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300; }
+  .tag-amber   { @apply bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300; }
+  .tag-red     { @apply bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300; }
+  .tag-neutral { @apply bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700; }
+
+  /* Progress */
+  .prog-track { @apply h-1.5 bg-zinc-200 dark:bg-zinc-700 rounded-full overflow-hidden; }
+  .prog-fill  { @apply h-full bg-emerald-500 rounded-full transition-[width] duration-500; }
+
+  /* Nav */
+  .nav-item { @apply flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-sm text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 transition-all; }
+  .nav-item.active { @apply bg-brand-50 dark:bg-brand-700/20 text-brand-700 dark:text-brand-300 font-medium; }
+
+  /* Surfaces for lesson player */
+  .video-surface   { @apply bg-brand-50 dark:bg-indigo-950 border border-brand-200 dark:border-brand-700 rounded-2xl overflow-hidden; }
+  .content-surface { @apply bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl; }
+
+  /* Alert */
+  .alert        { @apply flex items-start gap-3 px-4 py-3 rounded-xl border; }
+  .alert-amber  { @apply bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-900/20 dark:border-amber-800 dark:text-amber-300; }
+  .alert-indigo { @apply bg-brand-50 border-brand-200 text-brand-800 dark:bg-brand-900/20 dark:border-brand-700 dark:text-brand-300; }
+  .alert-red    { @apply bg-red-50 border-red-200 text-red-800 dark:bg-red-900/20 dark:border-red-800 dark:text-red-300; }
+
+  /* Table */
+  .tbl    { @apply w-full text-sm; }
+  .tbl th { @apply text-left px-4 py-2.5 text-xs font-medium text-zinc-400 uppercase tracking-wide border-b border-zinc-200 dark:border-zinc-800; }
+  .tbl td { @apply px-4 py-3 border-b border-zinc-100 dark:border-zinc-800 align-middle; }
+  .tbl tbody tr:last-child td { @apply border-b-0; }
+  .tbl tbody tr:hover td { @apply bg-zinc-50 dark:bg-zinc-800/50; }
+}

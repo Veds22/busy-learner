@@ -1,0 +1,48 @@
+import React, { useState } from 'react'
+import { useCourses } from '../../hooks/useCourses'
+import CourseCard from '../../components/courses/CourseCard'
+import CourseFilters from '../../components/courses/CourseFilters'
+
+export default function CourseListPage() {
+  const [params, setParams] = useState({ status: 'published', sort: 'enrollment_count', page: 1, limit: 12 })
+  const { data, isLoading } = useCourses(params)
+  const courses = data?.items ?? []
+  const total   = data?.total ?? 0
+
+  return (
+    <div className="max-w-5xl space-y-5">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <h1 className="text-xl font-semibold tracking-tight">Discover courses</h1>
+        <span className="text-sm text-zinc-400">{total} courses found</span>
+      </div>
+
+      <CourseFilters params={params} onChange={setParams} />
+
+      {isLoading ? (
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          {[...Array(6)].map((_, i) => (
+            <div key={i} className="card-sm h-52 animate-pulse bg-zinc-100 dark:bg-zinc-800" />
+          ))}
+        </div>
+      ) : courses.length ? (
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          {courses.map((c) => <CourseCard key={c.id} course={c} />)}
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-2 py-16 text-zinc-400">
+          <p className="text-base font-medium">No courses found</p>
+          <p className="text-sm">Try adjusting your filters.</p>
+        </div>
+      )}
+
+      {/* Pagination */}
+      {total > params.limit && (
+        <div className="flex items-center justify-center gap-2">
+          <button className="btn btn-secondary btn-sm" onClick={() => setParams(p => ({ ...p, page: p.page - 1 }))} disabled={params.page === 1}>← Prev</button>
+          <span className="text-sm text-zinc-400">Page {params.page}</span>
+          <button className="btn btn-secondary btn-sm" onClick={() => setParams(p => ({ ...p, page: p.page + 1 }))} disabled={params.page * params.limit >= total}>Next →</button>
+        </div>
+      )}
+    </div>
+  )
+}
