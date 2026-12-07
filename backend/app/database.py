@@ -9,6 +9,7 @@ engine = create_async_engine(
     pool_pre_ping=True,  # avoids stale connection errors on Supabase free tier
     pool_size=5,
     max_overflow=10,
+    connect_args={"ssl": False} if settings.debug else {},    
 )
 
 AsyncSessionLocal = async_sessionmaker(

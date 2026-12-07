@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database import create_all_tables
 from app.routers import auth_router
+from app.routers.courses import router as courses_router
 
 
 @asynccontextmanager
@@ -35,10 +36,11 @@ app.add_middleware(
 
 # ── Routers ────────────────────────────────────────────────────────────────────
 app.include_router(auth_router)
+app.include_router(courses_router)
 
 # Remaining routers will be added in later sessions:
-# courses, lessons, enrollments, progress, discovery, activity_log,
-# dashboard, alerts, discussions, stats, ai, csv
+# enrollments, progress, activity_log,
+# dashboard, alerts, discussions, stats, csv
 
 
 @app.get("/health", tags=["meta"])

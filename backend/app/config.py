@@ -14,8 +14,10 @@ class Settings(BaseSettings):
     frontend_url: str = "http://localhost:5173"
 
     # AI
-    api_key: str = ""
+    ai_api_key: str = ""
 
+    # Debug 
+    debug: bool = False
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
