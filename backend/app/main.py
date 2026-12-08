@@ -13,6 +13,7 @@ from app.routers.lessons import router as lessons_router
 # discovery must come BEFORE courses so GET /api/courses/ is not swallowed
 # by the GET /api/courses/{course_id} route in courses_router
 from app.routers.discovery import router as discovery_router
+from app.routers.stats import router as stats_router
 
 
 @asynccontextmanager
@@ -43,9 +44,10 @@ app.include_router(courses_router)        # CRUD /api/courses/{id}      (after d
 app.include_router(lessons_router)        # /api/courses/{id}/lessons/*
 app.include_router(enrollments_router)    # /api/enrollments/*
 app.include_router(activity_log_router)   # /api/activity-log/
+app.include_router(stats_router)          # /api/stats/*
 
 # Remaining routers added in later sessions:
-# dashboard, alerts, discussions, stats, ai
+# dashboard, alerts, discussions, ai
 
 
 @app.get("/health", tags=["meta"])
