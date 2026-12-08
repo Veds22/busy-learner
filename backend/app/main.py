@@ -6,26 +6,28 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database import create_all_tables
 from app.routers import auth_router
+from app.routers.enrollments import router as enrollments_router
+from app.routers.activity_log import router as activity_log_router
 from app.routers.courses import router as courses_router
+from app.routers.lessons import router as lessons_router
+# discovery must come BEFORE courses so GET /api/courses/ is not swallowed
+# by the GET /api/courses/{course_id} route in courses_router
+from app.routers.discovery import router as discovery_router
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: create tables if they don't exist
-    # In production you'd use Alembic migrations instead
     await create_all_tables()
     yield
-    # Shutdown: nothing to clean up (connection pool closes automatically)
 
 
 app = FastAPI(
     title="Busy Learner LMS",
     description="Course delivery & enrollment platform",
-    version="0.1.0",
+    version="0.5.0",
     lifespan=lifespan,
 )
 
-# CORS — allow the Vite dev server and the deployed frontend
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.frontend_url, "http://localhost:5173"],
@@ -34,13 +36,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ── Routers ────────────────────────────────────────────────────────────────────
+# ── Routers (order matters for /api/courses/* prefix) ─────────────────────────
 app.include_router(auth_router)
-app.include_router(courses_router)
+app.include_router(discovery_router)      # GET /api/courses/           (catalogue)
+app.include_router(courses_router)        # CRUD /api/courses/{id}      (after discovery)
+app.include_router(lessons_router)        # /api/courses/{id}/lessons/*
+app.include_router(enrollments_router)    # /api/enrollments/*
+app.include_router(activity_log_router)   # /api/activity-log/
 
-# Remaining routers will be added in later sessions:
-# enrollments, progress, activity_log,
-# dashboard, alerts, discussions, stats, csv
+# Remaining routers added in later sessions:
+# dashboard, alerts, discussions, stats, ai
 
 
 @app.get("/health", tags=["meta"])

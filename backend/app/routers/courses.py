@@ -1,194 +1,142 @@
-"""Course and Lesson routes.
-
-Courses
-  POST   /api/courses                          instructor — create
-  GET    /api/courses                          any auth — list/discover (paginated)
-  GET    /api/courses/{id}                     any auth — detail
-  PATCH  /api/courses/{id}                     instructor (owner) — update title/desc/category
-  PATCH  /api/courses/{id}/status              instructor (owner) — state machine
-  DELETE /api/courses/{id}                     instructor (owner) — delete (draft/archived only)
-
-Lessons  (all instructor-owner only except GET)
-  POST   /api/courses/{id}/lessons             instructor
-  GET    /api/courses/{id}/lessons             any auth
-  PATCH  /api/courses/{id}/lessons/{lid}       instructor
-  PATCH  /api/courses/{id}/lessons/{lid}/reorder   instructor
-  DELETE /api/courses/{id}/lessons/{lid}       instructor
 """
+Course CRUD router — /api/courses
+Instructor-only for mutations; GET is open (actual filtering in discovery router).
+"""
+from __future__ import annotations
 
 import uuid
-from typing import Literal, Optional
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies.auth import get_current_user, require_instructor
 from app.dependencies.db import get_db
-from app.models.course import CourseStatus
 from app.models.user import User
-from app.schemas.course import (
-    CourseCreate,
-    CourseListItem,
-    CourseOut,
-    CourseStatusUpdate,
-    CourseUpdate,
-    LessonCreate,
-    LessonOut,
-    LessonReorder,
-    LessonUpdate,
-    PaginatedCourses,
-)
+from app.schemas.course import CourseCreate, CourseOut, CourseStatusUpdate, CourseUpdate
 from app.services import course_service
 
 router = APIRouter(prefix="/api/courses", tags=["courses"])
 
+DbDep = Annotated[AsyncSession, Depends(get_db)]
+CurrentUser = Annotated[User, Depends(get_current_user)]
 
-# ── Courses ───────────────────────────────────────────────────────────────────
 
-@router.post("", response_model=CourseOut, status_code=status.HTTP_201_CREATED)
+# ──────────────────────────────────────────────────────────────────────────────
+# Create
+# ──────────────────────────────────────────────────────────────────────────────
+
+@router.post(
+    "/",
+    response_model=CourseOut,
+    status_code=201,
+    dependencies=[Depends(require_instructor)],
+)
 async def create_course(
-    data: CourseCreate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_instructor),
-):
-    return await course_service.create_course(db, instructor=current_user, data=data)
-
-
-@router.get("", response_model=PaginatedCourses)
-async def list_courses(
-    # filters
-    status: Optional[CourseStatus] = Query(None),
-    search: Optional[str] = Query(None, max_length=200),
-    category: Optional[str] = Query(None, max_length=100),
-    # sort
-    sort: Literal["newest", "oldest", "title", "popular"] = Query("newest"),
-    # pagination
-    page: int = Query(1, ge=1),
-    page_size: int = Query(12, ge=1, le=50),
-    # scope
-    mine: bool = Query(False, description="Instructor: return only my courses"),
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    return await course_service.list_courses(
+    body: CourseCreate,
+    db: DbDep,
+    current_user: CurrentUser,
+) -> CourseOut:
+    course = await course_service.create_course(
         db,
-        viewer=current_user,
-        status_filter=status,
-        search=search,
-        category=category,
-        sort=sort,
-        page=page,
-        page_size=page_size,
-        instructor_only=mine,
+        title=body.title,
+        description=body.description,
+        category=body.category,
+        instructor_id=current_user.id,
     )
+    return CourseOut.model_validate(course)
 
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Read one
+# ──────────────────────────────────────────────────────────────────────────────
 
 @router.get("/{course_id}", response_model=CourseOut)
 async def get_course(
     course_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    return await course_service.get_course_detail(db, course_id)
+    db: DbDep,
+) -> CourseOut:
+    course = await course_service.get_course(db, course_id)
+    if not course:
+        raise HTTPException(404, "Course not found.")
+    return CourseOut.model_validate(course)
 
 
-@router.patch("/{course_id}", response_model=CourseOut)
-async def update_course(
-    course_id: uuid.UUID,
-    data: CourseUpdate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_instructor),
-):
-    return await course_service.update_course(
-        db, course_id, data, instructor=current_user
-    )
-
-
-@router.patch("/{course_id}/status", response_model=CourseOut)
-async def change_status(
-    course_id: uuid.UUID,
-    data: CourseStatusUpdate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_instructor),
-):
-    return await course_service.change_course_status(
-        db, course_id, data.status, instructor=current_user
-    )
-
-
-@router.delete("/{course_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_course(
-    course_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_instructor),
-):
-    await course_service.delete_course(db, course_id, instructor=current_user)
-
-
-# ── Lessons ───────────────────────────────────────────────────────────────────
-
-@router.post(
-    "/{course_id}/lessons",
-    response_model=LessonOut,
-    status_code=status.HTTP_201_CREATED,
-)
-async def create_lesson(
-    course_id: uuid.UUID,
-    data: LessonCreate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_instructor),
-):
-    return await course_service.create_lesson(
-        db, course_id, data, instructor=current_user
-    )
-
-
-@router.get("/{course_id}/lessons", response_model=list[LessonOut])
-async def list_lessons(
-    course_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    return await course_service.list_lessons(db, course_id)
-
-
-@router.patch("/{course_id}/lessons/{lesson_id}", response_model=LessonOut)
-async def update_lesson(
-    course_id: uuid.UUID,
-    lesson_id: uuid.UUID,
-    data: LessonUpdate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_instructor),
-):
-    return await course_service.update_lesson(
-        db, course_id, lesson_id, data, instructor=current_user
-    )
-
+# ──────────────────────────────────────────────────────────────────────────────
+# Update metadata
+# ──────────────────────────────────────────────────────────────────────────────
 
 @router.patch(
-    "/{course_id}/lessons/{lesson_id}/reorder", response_model=list[LessonOut]
+    "/{course_id}",
+    response_model=CourseOut,
+    dependencies=[Depends(require_instructor)],
 )
-async def reorder_lesson(
+async def update_course(
     course_id: uuid.UUID,
-    lesson_id: uuid.UUID,
-    data: LessonReorder,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_instructor),
-):
-    return await course_service.reorder_lesson(
-        db, course_id, lesson_id, data.position, instructor=current_user
-    )
+    body: CourseUpdate,
+    db: DbDep,
+    current_user: CurrentUser,
+) -> CourseOut:
+    try:
+        course = await course_service.update_course(
+            db,
+            course_id=course_id,
+            instructor_id=current_user.id,
+            title=body.title,
+            description=body.description,
+            category=body.category,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return CourseOut.model_validate(course)
 
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Status transition (publish / archive / restore to draft)
+# ──────────────────────────────────────────────────────────────────────────────
+
+@router.patch(
+    "/{course_id}/status",
+    response_model=CourseOut,
+    dependencies=[Depends(require_instructor)],
+)
+async def update_status(
+    course_id: uuid.UUID,
+    body: CourseStatusUpdate,
+    db: DbDep,
+    current_user: CurrentUser,
+) -> CourseOut:
+    try:
+        course = await course_service.transition_course_status(
+            db,
+            course_id=course_id,
+            instructor_id=current_user.id,
+            new_status=body.status,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return CourseOut.model_validate(course)
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Delete (draft only)
+# ──────────────────────────────────────────────────────────────────────────────
 
 @router.delete(
-    "/{course_id}/lessons/{lesson_id}", status_code=status.HTTP_204_NO_CONTENT
+    "/{course_id}",
+    status_code=204,
+    dependencies=[Depends(require_instructor)],
 )
-async def delete_lesson(
+async def delete_course(
     course_id: uuid.UUID,
-    lesson_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_instructor),
-):
-    await course_service.delete_lesson(
-        db, course_id, lesson_id, instructor=current_user
-    )
+    db: DbDep,
+    current_user: CurrentUser,
+) -> None:
+    try:
+        await course_service.delete_course(
+            db,
+            course_id=course_id,
+            instructor_id=current_user.id,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
