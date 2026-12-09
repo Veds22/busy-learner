@@ -3,9 +3,9 @@
 ## 1. Repository & Live Application Links
 
 - **GitHub Repository:** https://github.com/veds22/busy-learner
-- **Live Frontend (Vercel):** `[Add your deployed Vercel URL here, e.g., https://busy-learner.vercel.app]`
-- **Live Backend API (Render):** `[Add your deployed Render URL here, e.g., https://busy-learner-api.onrender.com]`
-- **Interactive API Docs (Swagger):** `[Add your Render URL + /docs, e.g., https://busy-learner-api.onrender.com/docs]`
+- **Live Frontend (Vercel):** `[https://busy-learner.vercel.app]`
+- **Live Backend API (Render):** `[https://linksnip-api.onrender.com]`
+- **Interactive API Docs (Swagger):** `[https://linksnip-api.onrender.com/docs]`
 
 ---
 

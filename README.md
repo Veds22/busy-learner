@@ -4,6 +4,12 @@
 
 **Busy Learner** is a full-stack Learning Management System (LMS) built for Assignment 05. It helps instructors create and manage structured courses, and helps learners discover courses, study lessons, ask questions, and track their learning progress over time.
 
+## Production Links
+
+- **Live application:** [busy-learner.vercel.app](https://busy-learner.vercel.app)
+- **Backend API:** [linksnip-api.onrender.com](https://linksnip-api.onrender.com)
+- **Interactive API docs:** [Swagger](https://linksnip-api.onrender.com/docs)
+
 ---
 
 ## Real-World Business Scenario
