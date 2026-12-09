@@ -50,7 +50,7 @@ export default function RegisterPage() {
   const F = (key) => ({ value: form[key], onChange: (e) => setForm({ ...form, [key]: e.target.value }) })
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-900 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-brand-100 via-white to-emerald-100 p-4 dark:from-zinc-950 dark:via-zinc-900 dark:to-brand-950">
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center mb-8">
           <div className="w-12 h-12 rounded-xl bg-brand-600 flex items-center justify-center mb-4">

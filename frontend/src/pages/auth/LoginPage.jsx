@@ -4,6 +4,11 @@ import { GraduationCap, Eye, EyeOff } from 'lucide-react'
 import { login } from '../../api/auth'
 import { useAuthStore } from '../../store/authStore'
 
+const DEMO_ACCOUNTS = {
+  instructor: { email: 'alice@example.com', password: 'password123' },
+  learner: { email: 'learner1@example.com', password: 'password123' },
+}
+
 export default function LoginPage() {
   const [form, setForm]     = useState({ email: '', password: '' })
   const [show, setShow]     = useState(false)
@@ -11,6 +16,12 @@ export default function LoginPage() {
   const [loading, setLoad]  = useState(false)
   const setAuth             = useAuthStore((s) => s.setAuth)
   const nav                 = useNavigate()
+
+  function fillDemoAccount(role) {
+    setForm(DEMO_ACCOUNTS[role])
+    setShow(false)
+    setError('')
+  }
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -33,7 +44,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-900 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-brand-100 via-white to-emerald-100 p-4 dark:from-zinc-950 dark:via-zinc-900 dark:to-brand-950">
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center mb-8">
           <div className="w-12 h-12 rounded-xl bg-brand-600 flex items-center justify-center mb-4">
@@ -45,6 +56,28 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="card flex flex-col gap-4" noValidate>
           {error && <div className="alert alert-red text-sm" role="alert" aria-live="polite">{error}</div>}
+
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Try a demo account</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                className="btn btn-secondary w-full justify-center"
+                onClick={() => fillDemoAccount('instructor')}
+                disabled={loading}
+              >
+                Instructor demo
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary w-full justify-center"
+                onClick={() => fillDemoAccount('learner')}
+                disabled={loading}
+              >
+                Learner demo
+              </button>
+            </div>
+          </div>
 
           <div>
             <label className="block text-sm font-medium mb-1.5" htmlFor="email">Email</label>
