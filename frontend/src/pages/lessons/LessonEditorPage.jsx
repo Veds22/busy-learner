@@ -13,7 +13,7 @@ export default function LessonEditorPage() {
   const queryClient = useQueryClient()
   const { user, isInstructor } = useAuth()
   const isNew = lessonId === 'new'
-  const [form, setForm] = useState({ title: '', content: '', position: 1 })
+  const [form, setForm] = useState({ title: '', content: '' })
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
   const [saveSuccess, setSaveSuccess] = useState(false)
@@ -42,7 +42,6 @@ export default function LessonEditorPage() {
       setForm({
         title: existingLesson.title,
         content: existingLesson.content ?? '',
-        position: existingLesson.position,
       })
     }
   }, [existingLesson])
@@ -56,7 +55,7 @@ export default function LessonEditorPage() {
     setSaveSuccess(false)
     try {
       const response = isNew
-        ? await createLesson(courseId, { ...form, position: Number(form.position) })
+        ? await createLesson(courseId, form)
         : await updateLesson(courseId, lessonId, { title: form.title, content: form.content })
       const lesson = response.data
       queryClient.setQueryData(['lesson', courseId, lesson.id], lesson)
@@ -118,10 +117,6 @@ export default function LessonEditorPage() {
             <label className="block text-sm font-medium mb-1.5" htmlFor="l-content">Lesson notes (Markdown)</label>
             <textarea id="l-content" rows={12} className="field resize-y font-mono text-xs" placeholder="## Lesson content…" {...F('content')} />
           </div>
-          {isNew && <div>
-            <label className="block text-sm font-medium mb-1.5" htmlFor="l-pos">Position</label>
-            <input id="l-pos" type="number" min={1} className="field w-24" {...F('position')} />
-          </div>}
           <button type="submit" className="btn btn-primary justify-center" disabled={saving}>
             {saving ? 'Saving…' : isNew ? 'Create lesson' : 'Save changes'}
           </button>

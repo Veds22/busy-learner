@@ -1,16 +1,51 @@
 import React, { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Sparkles, X, BookOpen, GraduationCap } from 'lucide-react'
 import AIChat from './AIChat'
 import clsx from 'clsx'
+import { getCourse } from '../../api/courses'
+import { getLessons } from '../../api/lessons'
+import { myEnrolled } from '../../api/enrollments'
+import { useAuthStore } from '../../store/authStore'
 
 const MODES = [
   { id: 'recommend', label: 'Recommend', Icon: GraduationCap },
   { id: 'lesson_qa', label: 'Lesson Q&A', Icon: BookOpen },
 ]
 
-export default function AIWidget({ courseId, lessonId }) {
+export default function AIWidget() {
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState('recommend')
+  const [selectedLessonId, setSelectedLessonId] = useState('')
+  const userId = useAuthStore((state) => state.user?.id)
+  const {
+    data: enrolledCourses = [],
+    isLoading: lessonsLoading,
+    error: lessonsError,
+  } = useQuery({
+    queryKey: ['ai-lesson-picker', userId],
+    enabled: open && mode === 'lesson_qa' && !!userId,
+    queryFn: async () => {
+      const { data: enrollments } = await myEnrolled()
+      return Promise.all(enrollments.map(async (enrollment) => {
+        const [courseResponse, lessonsResponse] = await Promise.all([
+          getCourse(enrollment.course_id),
+          getLessons(enrollment.course_id),
+        ])
+        return {
+          courseId: enrollment.course_id,
+          courseTitle: courseResponse.data.title,
+          lessons: lessonsResponse.data,
+        }
+      }))
+    },
+  })
+  const selectedCourse = enrolledCourses.find((course) =>
+    course.lessons.some((lesson) => String(lesson.id) === selectedLessonId),
+  )
+  const selectedLesson = selectedCourse?.lessons.find(
+    (lesson) => String(lesson.id) === selectedLessonId,
+  )
 
   return (
     <>
@@ -64,8 +99,49 @@ export default function AIWidget({ courseId, lessonId }) {
             </div>
           </div>
 
+          {mode === 'lesson_qa' && (
+            <div className="flex-shrink-0 border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-700">
+              <label className="grid gap-1 text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                Ask about a lesson
+                <select
+                  className="field py-1.5 text-sm"
+                  value={selectedLessonId}
+                  onChange={(event) => setSelectedLessonId(event.target.value)}
+                  disabled={lessonsLoading || !!lessonsError}
+                >
+                  <option value="">
+                    {lessonsLoading ? 'Loading your lessons…' : 'Select a lesson'}
+                  </option>
+                  {enrolledCourses.map((course) => (
+                    <optgroup key={course.courseId} label={course.courseTitle}>
+                      {course.lessons.map((lesson) => (
+                        <option key={lesson.id} value={lesson.id}>{lesson.title}</option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </label>
+              {lessonsError && (
+                <p className="mt-1 text-xs text-red-600 dark:text-red-400" role="alert">
+                  Could not load your lessons. Please try again.
+                </p>
+              )}
+              {!lessonsLoading && !lessonsError && enrolledCourses.length === 0 && (
+                <p className="mt-1 text-xs text-zinc-500">Enroll in a course to ask about its lessons.</p>
+              )}
+              {!lessonsLoading && !lessonsError && enrolledCourses.length > 0
+                && enrolledCourses.every((course) => course.lessons.length === 0) && (
+                <p className="mt-1 text-xs text-zinc-500">Your enrolled courses do not have lessons yet.</p>
+              )}
+            </div>
+          )}
+
           {/* Chat */}
-          <AIChat mode={mode} courseId={courseId} lessonId={lessonId} />
+          <AIChat
+            mode={mode}
+            courseId={selectedCourse?.courseId}
+            lessonId={selectedLesson?.id}
+          />
       </div>
     </>
   )

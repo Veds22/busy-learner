@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.models.course import Course, CourseStatus
+from app.models.enrollment import Enrollment
 from app.models.lesson import Lesson
 from app.models.lesson_resource import LessonResource
 from app.schemas.ai import AIConversationMessage
@@ -202,6 +203,23 @@ async def _build_lesson_context(db: AsyncSession, lesson_id: uuid.UUID) -> str:
             + "\n\n[Lesson context truncated because it exceeds the AI context limit.]"
         )
     return context
+
+
+async def learner_can_query_lesson(
+    db: AsyncSession,
+    *,
+    learner_id: uuid.UUID,
+    lesson_id: uuid.UUID,
+) -> bool:
+    result = await db.execute(
+        select(Lesson.id)
+        .join(Enrollment, Enrollment.course_id == Lesson.course_id)
+        .where(
+            Lesson.id == lesson_id,
+            Enrollment.learner_id == learner_id,
+        )
+    )
+    return result.scalar_one_or_none() is not None
 
 
 def _build_system_prompt(mode: str, context: str) -> str:

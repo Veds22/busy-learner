@@ -1,12 +1,12 @@
 import React from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Users, BookOpen, BarChart2 } from 'lucide-react'
+import { ArrowLeft, Users, BookOpen, BarChart2, ArrowUp, ArrowDown } from 'lucide-react'
 import { useCourse, usePublishCourse, useArchiveCourse } from '../../hooks/useCourses'
 import StatusBadge from '../../components/courses/StatusBadge'
 import { useAuth } from '../../hooks/useAuth'
 import { enroll, myEnrolled } from '../../api/enrollments'
-import { getLessons } from '../../api/lessons'
+import { getLessons, reorderLessons } from '../../api/lessons'
 import { getProgress } from '../../api/progress'
 import { getResumeLessonId } from '../../utils/courseProgress'
 
@@ -32,6 +32,12 @@ export default function CourseDetailPage() {
   })
   const publish            = usePublishCourse()
   const archive            = useArchiveCourse()
+  const reorder = useMutation({
+    mutationFn: (lessonIds) => reorderLessons(id, lessonIds),
+    onSuccess: (response) => {
+      queryClient.setQueryData(['lessons', id], response.data)
+    },
+  })
   const enrollment = enrollments.find((item) => item.course_id === id)
   const {
     data: progress,
@@ -43,6 +49,16 @@ export default function CourseDetailPage() {
     enabled: !!enrollment,
   })
   const resumeLessonId = getResumeLessonId(lessons, progress?.completions)
+  function moveLesson(index, direction) {
+    const targetIndex = index + direction
+    if (targetIndex < 0 || targetIndex >= lessons.length || reorder.isPending) return
+
+    const orderedLessons = [...lessons]
+    const [movedLesson] = orderedLessons.splice(index, 1)
+    orderedLessons.splice(targetIndex, 0, movedLesson)
+    reorder.mutate(orderedLessons.map((lesson) => lesson.id))
+  }
+
   const enrollmentMutation = useMutation({
     mutationFn: () => enroll(id),
     onSuccess: async () => {
@@ -161,6 +177,11 @@ export default function CourseDetailPage() {
       {/* Lessons list preview */}
       <div className="card">
         <h2 className="text-sm font-semibold mb-4">Lessons</h2>
+        {reorder.isError && (
+          <p className="mb-3 text-sm text-red-600" role="alert">
+            {reorder.error.response?.data?.detail ?? 'Could not change lesson order. Please try again.'}
+          </p>
+        )}
         {lessons.length ? (
           <ol className="space-y-2">
             {lessons.map((l, i) => (
@@ -171,6 +192,36 @@ export default function CourseDetailPage() {
                 <span className="w-6 h-6 rounded-full bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300 flex items-center justify-center text-xs font-semibold flex-shrink-0">{i + 1}</span>
                 <span className="text-sm font-medium flex-1">{l.title}</span>
                 {l.duration_secs && <span className="text-xs text-zinc-400">{Math.ceil(l.duration_secs / 60)} min</span>}
+                {canManageCourse && (
+                  <div className="flex shrink-0 gap-1">
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-icon btn-sm"
+                      aria-label={`Move ${l.title} up`}
+                      title="Move up"
+                      disabled={i === 0 || reorder.isPending}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        moveLesson(i, -1)
+                      }}
+                    >
+                      <ArrowUp size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-icon btn-sm"
+                      aria-label={`Move ${l.title} down`}
+                      title="Move down"
+                      disabled={i === lessons.length - 1 || reorder.isPending}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        moveLesson(i, 1)
+                      }}
+                    >
+                      <ArrowDown size={14} />
+                    </button>
+                  </div>
+                )}
               </li>
             ))}
           </ol>

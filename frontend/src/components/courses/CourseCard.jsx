@@ -41,6 +41,9 @@ export default function CourseCard({ course, progress }) {
       </div>
 
       <div>
+        <p className="text-[11px] font-medium uppercase tracking-wide text-brand-600 dark:text-brand-300">
+          {course.category || 'General'}
+        </p>
         <h3 className="text-sm font-semibold leading-snug">{course.title}</h3>
         <p className="text-xs text-zinc-400 mt-0.5">{course.instructor_name}</p>
       </div>

@@ -1,7 +1,7 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, CircleCheck, Bookmark, Download, ExternalLink, FileText, Pencil, Trash2, Upload } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CircleCheck, Bookmark, Download, ExternalLink, FileText, Pencil, Trash2, Upload, X } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import {
   createLessonResourceLink,
@@ -24,7 +24,6 @@ import { getCourse } from '../../api/courses'
 import LessonList from '../../components/lessons/LessonList'
 import ThreadList from '../../components/discussions/ThreadList'
 import PostComposer from '../../components/discussions/PostComposer'
-import AIWidget from '../../components/ai/AIWidget'
 
 function formatFileSize(size) {
   if (size < 1024) return `${size} B`
@@ -88,9 +87,21 @@ function ContentSection({
 }) {
   const [tab, setTab] = useState('notes')
   const [selectedPreviewId, setSelectedPreviewId] = useState(null)
+  const [activeVideo, setActiveVideo] = useState(null)
   const [showLinkForm, setShowLinkForm] = useState(false)
   const [linkForm, setLinkForm] = useState({ title: '', url: '' })
   const queryClient = useQueryClient()
+
+  useEffect(() => {
+    if (!activeVideo) return undefined
+
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setActiveVideo(null)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [activeVideo])
+
   const createLink = useMutation({
     mutationFn: (data) => createLessonResourceLink(courseId, lesson.id, data),
     onSuccess: async () => {
@@ -266,8 +277,7 @@ function ContentSection({
                   : resource.kind === 'link' && isPdfUrl(resource.url)
                     ? resource.url
                     : null
-                const previewUrl = youtubeUrl ?? pdfUrl
-                const isSelected = selectedPreviewId === resource.id
+                const isPdfSelected = !!pdfUrl && selectedPreviewId === resource.id
 
                 return (
                   <div key={resource.id} className="space-y-3">
@@ -281,15 +291,23 @@ function ContentSection({
                           {resource.kind === 'file' ? formatFileSize(resource.size_bytes) : 'Web link'}
                         </p>
                       </div>
-                      {previewUrl && (
+                      {youtubeUrl && (
                         <button
                           className="btn btn-secondary btn-sm"
-                          onClick={() => setSelectedPreviewId(isSelected ? null : resource.id)}
+                          onClick={() => setActiveVideo({ title: resource.title, url: youtubeUrl })}
                         >
-                          {isSelected ? 'Hide preview' : youtubeUrl ? 'Play video' : 'Preview PDF'}
+                          Play video
                         </button>
                       )}
-                      {resource.kind === 'link' && (
+                      {pdfUrl && (
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => setSelectedPreviewId(isPdfSelected ? null : resource.id)}
+                        >
+                          {isPdfSelected ? 'Hide preview' : 'Preview PDF'}
+                        </button>
+                      )}
+                      {resource.kind === 'link' && !youtubeUrl && (
                         <a className="btn btn-secondary btn-sm" href={resource.url} target="_blank" rel="noreferrer">
                           <ExternalLink size={12} /> Open
                         </a>
@@ -310,19 +328,7 @@ function ContentSection({
                         </button>
                       )}
                     </div>
-                    {isSelected && youtubeUrl && (
-                      <div className="aspect-video overflow-hidden rounded-lg bg-black">
-                        <iframe
-                          className="h-full w-full"
-                          src={youtubeUrl}
-                          title={resource.title}
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                          referrerPolicy="strict-origin-when-cross-origin"
-                          allowFullScreen
-                        />
-                      </div>
-                    )}
-                    {isSelected && pdfUrl && (
+                    {isPdfSelected && pdfUrl && (
                       <iframe
                         className="h-[70vh] min-h-96 w-full rounded-lg border border-zinc-200 dark:border-zinc-700"
                         src={pdfUrl}
@@ -348,6 +354,44 @@ function ContentSection({
           )
         )}
       </div>
+      {activeVideo && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4"
+          onClick={() => setActiveVideo(null)}
+        >
+          <div
+            className="w-full max-w-5xl overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900 shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lesson-video-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <h2 id="lesson-video-title" className="truncate text-sm font-medium text-white">
+                {activeVideo.title}
+              </h2>
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                aria-label="Close video"
+                onClick={() => setActiveVideo(null)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="aspect-video bg-black">
+              <iframe
+                className="h-full w-full"
+                src={`${activeVideo.url}?autoplay=1`}
+                title={activeVideo.title}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   )
 }
@@ -356,7 +400,7 @@ export default function LessonPage() {
   const { courseId, lessonId } = useParams()
   const nav = useNavigate()
   const qc  = useQueryClient()
-  const { user, isInstructor, isLearner } = useAuth()
+  const { user, isInstructor } = useAuth()
 
   const { data: course } = useQuery({
     queryKey: ['course', courseId],
@@ -572,8 +616,6 @@ export default function LessonPage() {
         </div>
       </div>
 
-      {/* AI Widget scoped to this lesson */}
-      {isLearner && <AIWidget mode="lesson_qa" courseId={courseId} lessonId={lessonId} />}
     </div>
   )
 }

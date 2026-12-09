@@ -14,8 +14,8 @@ from pydantic import BaseModel, Field, HttpUrl
 class LessonCreate(BaseModel):
     title: str
     content: Optional[str] = None
-    # position is auto-assigned (max + 1) if omitted
-    position: Optional[int] = None
+    # Omitted positions append the lesson; explicit positions insert it in order.
+    position: Optional[int] = Field(default=None, ge=1)
 
 
 class LessonUpdate(BaseModel):

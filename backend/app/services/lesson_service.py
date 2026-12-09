@@ -8,7 +8,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.activity_log import LogEventType
@@ -35,16 +35,15 @@ async def create_lesson(
 ) -> Lesson:
     await _assert_owns_course(db, course_id, instructor_id)
 
-    if position is None:
-        # auto-assign next position
-        max_pos: int = (
-            await db.execute(
-                select(func.coalesce(func.max(Lesson.position), 0)).where(
-                    Lesson.course_id == course_id
-                )
-            )
-        ).scalar_one()
-        position = max_pos + 1
+    lessons = await get_lessons(db, course_id)
+    if position is not None and not 1 <= position <= len(lessons) + 1:
+        raise ValueError(f"Position must be between 1 and {len(lessons) + 1}.")
+
+    position = len(lessons) + 1 if position is None else position
+    for index, existing_lesson in enumerate(lessons, start=1):
+        existing_lesson.position = index
+    for existing_lesson in lessons[position - 1:]:
+        existing_lesson.position += 1
 
     lesson = Lesson(course_id=course_id, title=title, content=content, position=position)
     db.add(lesson)
@@ -74,7 +73,7 @@ async def get_lessons(
     result = await db.execute(
         select(Lesson)
         .where(Lesson.course_id == course_id)
-        .order_by(Lesson.position)
+        .order_by(Lesson.position, Lesson.created_at, Lesson.id)
     )
     return list(result.scalars())
 

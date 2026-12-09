@@ -32,6 +32,7 @@ export default function DashboardPage() {
     queryKey: ['alerts'],
     queryFn: () => getAlerts().then((r) => { setAlerts(r.data); return r.data }),
     enabled: isLearner,
+    refetchOnMount: 'always',
   })
 
   const chartData = dashboard?.weekly_completions ?? []

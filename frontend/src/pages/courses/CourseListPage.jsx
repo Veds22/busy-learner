@@ -9,7 +9,7 @@ import { useAuth } from '../../hooks/useAuth'
 export default function CourseListPage() {
   const nav = useNavigate()
   const { isInstructor } = useAuth()
-  const [params, setParams] = useState({ status: 'published', sort_by: 'enrollment_count', page: 1, page_size: 12 })
+  const [params, setParams] = useState({ category: '', status: 'published', sort_by: 'enrollment_count', page: 1, page_size: 12 })
   const { data, isLoading } = useCourses(params)
   const courses = data?.items ?? []
   const total   = data?.total ?? 0

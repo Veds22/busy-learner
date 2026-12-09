@@ -14,6 +14,14 @@ export default function CourseFilters({ params, onChange }) {
           aria-label="Search courses"
         />
       </div>
+      <input
+        type="search"
+        value={params.category ?? ''}
+        onChange={(e) => set('category', e.target.value)}
+        placeholder="Filter by category…"
+        className="field w-48"
+        aria-label="Filter by category"
+      />
       <select className="field w-36" value={params.status ?? ''} onChange={(e) => set('status', e.target.value)} aria-label="Filter by status">
         <option value="">All statuses</option>
         <option value="published">Published</option>

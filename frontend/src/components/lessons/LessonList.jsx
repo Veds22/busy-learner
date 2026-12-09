@@ -17,10 +17,11 @@ export default function LessonList({ lessons = [], currentId, completedIds = [],
         <p className="text-xs text-zinc-400">{done}/{total} completed</p>
       </div>
       <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
-        {lessons.map((l) => (
+        {lessons.map((l, index) => (
           <LessonItem
             key={l.id}
             lesson={l}
+            displayPosition={index + 1}
             isCurrent={l.id === currentId}
             isCompleted={completedIds.includes(l.id)}
             onClick={() => onSelect?.(l)}

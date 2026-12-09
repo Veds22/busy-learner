@@ -54,7 +54,7 @@ export default function AIChat({ mode = 'recommend', courseId, lessonId }) {
 
   async function handleSend() {
     const q = input.trim()
-    if (!q || streaming) return
+    if (!q || streaming || (mode === 'lesson_qa' && !lessonId)) return
     setInput('')
     activeConversationRef.current = conversationKey
     const history = messages
@@ -66,9 +66,9 @@ export default function AIChat({ mode = 'recommend', courseId, lessonId }) {
   }
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex min-h-0 flex-1 flex-col">
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4" aria-live="polite" aria-label="AI chat messages">
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4" aria-live="polite" aria-label="AI chat messages">
         {messages.length === 0 && (
           <Message msg={{ role: 'assistant', content: 'Hi! Ask me anything about courses or lesson content.', streaming: false }} />
         )}
@@ -77,22 +77,24 @@ export default function AIChat({ mode = 'recommend', courseId, lessonId }) {
       </div>
 
       {/* Input */}
-      <div className="p-3 border-t border-zinc-200 dark:border-zinc-700">
+      <div className="flex-shrink-0 border-t border-zinc-200 p-3 dark:border-zinc-700">
         {error && <p className="mb-2 text-xs text-red-600 dark:text-red-400" role="alert">{error}</p>}
         <div className="flex gap-2">
           <input
             className="field flex-1 text-sm"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={mode === 'recommend' ? 'Which course should I take?' : 'Ask about this lesson…'}
+            placeholder={mode === 'recommend'
+              ? 'Which course should I take?'
+              : lessonId ? 'Ask about this lesson…' : 'Select a lesson first…'}
             aria-label="Ask AI a question"
             onKeyDown={(e) => { if (e.key === 'Enter') handleSend() }}
-            disabled={streaming}
+            disabled={streaming || (mode === 'lesson_qa' && !lessonId)}
           />
           <button
             className="btn btn-primary btn-icon"
             onClick={handleSend}
-            disabled={!input.trim() || streaming}
+            disabled={!input.trim() || streaming || (mode === 'lesson_qa' && !lessonId)}
             aria-label="Send message"
           >
             <Send size={14} />

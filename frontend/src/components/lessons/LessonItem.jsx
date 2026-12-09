@@ -2,7 +2,7 @@ import React from 'react'
 import { Check, Lock, PlayCircle } from 'lucide-react'
 import clsx from 'clsx'
 
-export default function LessonItem({ lesson, isCurrent, isCompleted, isLocked, onClick }) {
+export default function LessonItem({ lesson, displayPosition, isCurrent, isCompleted, isLocked, onClick }) {
   return (
     <button
       className={clsx(
@@ -22,7 +22,7 @@ export default function LessonItem({ lesson, isCurrent, isCompleted, isLocked, o
         isCurrent   ? 'bg-brand-600 border-brand-600 text-white' :
                       'border-zinc-300 dark:border-zinc-600 text-zinc-400',
       )} aria-hidden="true">
-        {isCompleted ? <Check size={11} /> : isLocked ? <Lock size={10} /> : lesson.position}
+        {isCompleted ? <Check size={11} /> : isLocked ? <Lock size={10} /> : (displayPosition ?? lesson.position)}
       </div>
       <div className="flex-1 min-w-0">
         <p className="truncate font-medium text-[13px]">{lesson.title}</p>

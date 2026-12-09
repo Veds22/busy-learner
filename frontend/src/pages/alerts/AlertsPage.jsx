@@ -12,6 +12,7 @@ export default function AlertsPage() {
   useQuery({
     queryKey: ['alerts'],
     queryFn:  () => getAlerts().then(r => { setAlerts(r.data); return r.data }),
+    refetchOnMount: 'always',
     onSuccess: setAlerts,
   })
 

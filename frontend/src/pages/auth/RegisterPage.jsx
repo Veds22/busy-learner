@@ -4,6 +4,31 @@ import { GraduationCap } from 'lucide-react'
 import { register } from '../../api/auth'
 import { useAuthStore } from '../../store/authStore'
 
+function getRegistrationError(error) {
+  const detail = error?.response?.data?.detail
+  if (typeof detail === 'string') return detail
+
+  if (Array.isArray(detail)) {
+    const fieldLabels = {
+      full_name: 'Full name',
+      email: 'Email',
+      password: 'Password',
+      role: 'Account type',
+    }
+    const messages = detail.flatMap((item) => {
+      if (typeof item === 'string') return [item]
+      if (!item || typeof item !== 'object' || typeof item.msg !== 'string') return []
+
+      const location = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : ''
+      const field = fieldLabels[location]
+      return [`${field ? `${field}: ` : ''}${item.msg}`]
+    })
+    if (messages.length) return messages.join(' ')
+  }
+
+  return 'Unable to create account. Please check your details and try again.'
+}
+
 export default function RegisterPage() {
   const [form, setForm]    = useState({ full_name: '', email: '', password: '', role: 'learner' })
   const [error, setError]  = useState('')
@@ -18,7 +43,7 @@ export default function RegisterPage() {
       setAuth(data.access_token, data.user)
       nav('/dashboard', { replace: true })
     } catch (err) {
-      setError(err.response?.data?.detail ?? 'Registration failed')
+      setError(getRegistrationError(err))
     } finally { setLoad(false) }
   }
 
@@ -35,7 +60,7 @@ export default function RegisterPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="card flex flex-col gap-4" noValidate>
-          {error && <div className="alert alert-red text-sm">{error}</div>}
+          {error && <div className="alert alert-red text-sm" role="alert" aria-live="polite">{error}</div>}
 
           <div>
             <label className="block text-sm font-medium mb-1.5" htmlFor="name">Full name</label>
