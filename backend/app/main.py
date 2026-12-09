@@ -14,6 +14,10 @@ from app.routers.lessons import router as lessons_router
 # by the GET /api/courses/{course_id} route in courses_router
 from app.routers.discovery import router as discovery_router
 from app.routers.stats import router as stats_router
+from app.routers.dashboard import router as dashboard_router
+from app.routers.discussions import router as discussions_router
+from app.routers.alerts import router as alerts_router
+from app.routers.ai import router as ai_router
 
 
 @asynccontextmanager
@@ -45,9 +49,10 @@ app.include_router(lessons_router)        # /api/courses/{id}/lessons/*
 app.include_router(enrollments_router)    # /api/enrollments/*
 app.include_router(activity_log_router)   # /api/activity-log/
 app.include_router(stats_router)          # /api/stats/*
-
-# Remaining routers added in later sessions:
-# dashboard, alerts, discussions, ai
+app.include_router(dashboard_router)       # /api/dashboard/*
+app.include_router(discussions_router)    # /api/courses/{id}/discussions/*
+app.include_router(alerts_router)         # /api/alerts/*
+app.include_router(ai_router)             # /api/ai/*
 
 
 @app.get("/health", tags=["meta"])

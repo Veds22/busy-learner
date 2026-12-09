@@ -7,7 +7,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies.auth import get_current_user, require_instructor
@@ -98,6 +98,8 @@ async def update_lesson(
 @router.delete(
     "/{lesson_id}",
     status_code=204,
+    response_model=None,
+    response_class=Response,
     dependencies=[Depends(require_instructor)],
 )
 async def delete_lesson(

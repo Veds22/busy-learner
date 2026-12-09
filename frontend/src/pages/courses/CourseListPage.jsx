@@ -4,7 +4,7 @@ import CourseCard from '../../components/courses/CourseCard'
 import CourseFilters from '../../components/courses/CourseFilters'
 
 export default function CourseListPage() {
-  const [params, setParams] = useState({ status: 'published', sort: 'enrollment_count', page: 1, limit: 12 })
+  const [params, setParams] = useState({ status: 'published', sort_by: 'enrollment_count', page: 1, page_size: 12 })
   const { data, isLoading } = useCourses(params)
   const courses = data?.items ?? []
   const total   = data?.total ?? 0
@@ -36,11 +36,11 @@ export default function CourseListPage() {
       )}
 
       {/* Pagination */}
-      {total > params.limit && (
+      {total > params.page_size && (
         <div className="flex items-center justify-center gap-2">
           <button className="btn btn-secondary btn-sm" onClick={() => setParams(p => ({ ...p, page: p.page - 1 }))} disabled={params.page === 1}>← Prev</button>
           <span className="text-sm text-zinc-400">Page {params.page}</span>
-          <button className="btn btn-secondary btn-sm" onClick={() => setParams(p => ({ ...p, page: p.page + 1 }))} disabled={params.page * params.limit >= total}>Next →</button>
+          <button className="btn btn-secondary btn-sm" onClick={() => setParams(p => ({ ...p, page: p.page + 1 }))} disabled={params.page * params.page_size >= total}>Next →</button>
         </div>
       )}
     </div>

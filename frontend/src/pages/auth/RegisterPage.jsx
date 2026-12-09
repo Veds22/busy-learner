@@ -5,7 +5,7 @@ import { register } from '../../api/auth'
 import { useAuthStore } from '../../store/authStore'
 
 export default function RegisterPage() {
-  const [form, setForm]    = useState({ name: '', email: '', password: '', role: 'learner' })
+  const [form, setForm]    = useState({ full_name: '', email: '', password: '', role: 'learner' })
   const [error, setError]  = useState('')
   const [loading, setLoad] = useState(false)
   const setAuth            = useAuthStore((s) => s.setAuth)
@@ -39,7 +39,7 @@ export default function RegisterPage() {
 
           <div>
             <label className="block text-sm font-medium mb-1.5" htmlFor="name">Full name</label>
-            <input id="name" type="text" required className="field" placeholder="Jane Doe" {...F('name')} />
+            <input id="name" type="text" required className="field" placeholder="Jane Doe" {...F('full_name')} />
           </div>
           <div>
             <label className="block text-sm font-medium mb-1.5" htmlFor="reg-email">Email</label>

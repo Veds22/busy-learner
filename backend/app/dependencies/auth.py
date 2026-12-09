@@ -7,7 +7,7 @@ from app.dependencies.db import get_db
 from app.models.user import User, UserRole
 from app.services.auth_service import decode_access_token, get_user_by_id
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/token")
 
 
 async def get_current_user(

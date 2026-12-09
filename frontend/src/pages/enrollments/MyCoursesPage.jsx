@@ -1,24 +1,36 @@
 import React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { BookOpen, Clock, CheckCircle2, TriangleAlert } from 'lucide-react'
+import { BookOpen, TriangleAlert } from 'lucide-react'
 import { myEnrolled } from '../../api/enrollments'
+import { getCourse } from '../../api/courses'
+import { getProgress } from '../../api/progress'
 import StatusBadge from '../../components/courses/StatusBadge'
 import { pct, fmtRelative } from '../../utils/formatDate'
-
-const MOCK = [
-  { course_id: 1, course_title: 'Intro to Python',    status: 'in_progress', completed: 7,  total: 10, last_progress_at: new Date(Date.now() - 14 * 86400000).toISOString(), inactive: true  },
-  { course_id: 2, course_title: 'SQL for Beginners',  status: 'in_progress', completed: 3,  total: 12, last_progress_at: new Date(Date.now() - 3  * 86400000).toISOString(), inactive: false },
-  { course_id: 3, course_title: 'React Fundamentals', status: 'completed',   completed: 9,  total: 9,  last_progress_at: new Date(Date.now() - 7  * 86400000).toISOString(), inactive: false },
-]
 
 export default function MyCoursesPage() {
   const nav = useNavigate()
   const { data, isLoading } = useQuery({
     queryKey: ['my-courses'],
-    queryFn:  () => myEnrolled().then(r => r.data),
+    queryFn: async () => {
+      const { data: enrollments } = await myEnrolled()
+      return Promise.all(enrollments.map(async (enrollment) => {
+        const [courseResponse, progressResponse] = await Promise.all([
+          getCourse(enrollment.course_id),
+          getProgress(enrollment.id),
+        ])
+        const progress = progressResponse.data
+        return {
+          ...enrollment,
+          course_title: courseResponse.data.title,
+          completed: progress.completed_lessons,
+          total: progress.total_lessons,
+          last_activity_at: enrollment.last_activity_at,
+        }
+      }))
+    },
   })
-  const courses = data ?? MOCK
+  const courses = data ?? []
 
   return (
     <div className="max-w-4xl space-y-5">
@@ -47,7 +59,7 @@ export default function MyCoursesPage() {
               {courses.map((c) => {
                 const p = pct(c.completed, c.total)
                 return (
-                  <tr key={c.course_id}>
+                  <tr key={c.id}>
                     <td>
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-lg bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center flex-shrink-0">
@@ -59,7 +71,7 @@ export default function MyCoursesPage() {
                         </div>
                       </div>
                     </td>
-                    <td><StatusBadge status={c.status} /></td>
+                    <td><StatusBadge status={c.progress} /></td>
                     <td>
                       <div className="w-32">
                         <div className="prog-track mb-1">
@@ -71,9 +83,10 @@ export default function MyCoursesPage() {
                     <td>
                       <div className="flex items-center gap-2">
                         <span className="text-sm text-zinc-500">
-                          {c.last_progress_at ? fmtRelative(c.last_progress_at) : '—'}
+                          {c.last_activity_at ? fmtRelative(c.last_activity_at) : '—'}
                         </span>
-                        {c.inactive && (
+                        {c.progress !== 'completed' && c.last_activity_at
+                          && Date.now() - new Date(c.last_activity_at).getTime() > 14 * 86400000 && (
                           <span className="tag tag-amber text-[11px] flex items-center gap-1">
                             <TriangleAlert size={10} /> Inactive
                           </span>
@@ -82,10 +95,10 @@ export default function MyCoursesPage() {
                     </td>
                     <td>
                       <button
-                        className={`btn btn-sm ${c.status === 'completed' ? 'btn-secondary' : 'btn-primary'}`}
+                        className={`btn btn-sm ${c.progress === 'completed' ? 'btn-secondary' : 'btn-primary'}`}
                         onClick={() => nav(`/courses/${c.course_id}`)}
                       >
-                        {c.status === 'completed' ? 'Review' : 'Resume'}
+                        {c.progress === 'completed' ? 'Review' : 'Resume'}
                       </button>
                     </td>
                   </tr>

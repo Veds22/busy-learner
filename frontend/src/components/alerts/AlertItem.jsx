@@ -22,7 +22,7 @@ export default function AlertItem({ alert }) {
         <p className="text-sm font-medium">No progress in 14+ days</p>
         <p className="text-xs mt-0.5">
           <strong>{alert.course_title}</strong>
-          {alert.last_progress_at && ` · last active ${fmtRelative(alert.last_progress_at)}`}
+          {alert.last_activity_at && ` · last active ${fmtRelative(alert.last_activity_at)}`}
         </p>
       </div>
       <div className="flex items-center gap-1 flex-shrink-0 ml-2">

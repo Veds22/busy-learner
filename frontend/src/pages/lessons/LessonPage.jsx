@@ -4,7 +4,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, CircleCheck, Bookmark, Download, Send, Play, Pause, Expand, Captions } from 'lucide-react'
 import { getLesson, getLessons } from '../../api/lessons'
 import { completeLesson, getProgress } from '../../api/progress'
-import { getThreads, createPost } from '../../api/discussions'
+import { myEnrolled } from '../../api/enrollments'
+import { getThreads, getThread, createThread, createPost } from '../../api/discussions'
 import LessonList from '../../components/lessons/LessonList'
 import ThreadList from '../../components/discussions/ThreadList'
 import PostComposer from '../../components/discussions/PostComposer'
@@ -70,7 +71,7 @@ function VideoSection({ lesson }) {
   )
 }
 
-function ContentSection({ lesson, courseId, threads }) {
+function ContentSection({ lesson, threads, onCreatePost }) {
   const [tab, setTab] = useState('notes')
 
   const TABS = [
@@ -86,7 +87,6 @@ function ContentSection({ lesson, courseId, threads }) {
         <div>
           <h2 className="text-base font-semibold tracking-tight">{lesson?.title ?? 'Lesson'}</h2>
           <p className="text-xs text-zinc-400 mt-0.5">
-            {lesson?.duration_secs && `${Math.ceil(lesson.duration_secs / 60)} min · `}
             {lesson?.created_at && 'Published recently'}
           </p>
         </div>
@@ -151,7 +151,7 @@ function ContentSection({ lesson, courseId, threads }) {
         {tab === 'discussion' && (
           <div className="space-y-5">
             <ThreadList threads={threads ?? []} />
-            <PostComposer placeholder="Start a discussion…" onSubmit={(text) => createPost(lesson?.id, { content: text })} />
+            <PostComposer placeholder="Start a discussion…" onSubmit={onCreatePost} />
           </div>
         )}
       </div>
@@ -166,19 +166,53 @@ export default function LessonPage() {
 
   const { data: lessons = [] }  = useQuery({ queryKey: ['lessons', courseId], queryFn: () => getLessons(courseId).then(r => r.data) })
   const { data: lesson }        = useQuery({ queryKey: ['lesson', courseId, lessonId], queryFn: () => getLesson(courseId, lessonId).then(r => r.data), enabled: !!lessonId })
-  const { data: progress }      = useQuery({ queryKey: ['progress', courseId], queryFn: () => getProgress(courseId).then(r => r.data) })
-  const { data: threads }       = useQuery({ queryKey: ['threads', lessonId], queryFn: () => getThreads(lessonId).then(r => r.data), enabled: !!lessonId })
-
-  const complete = useMutation({
-    mutationFn: () => completeLesson(courseId, lessonId),
-    onSuccess:  () => qc.invalidateQueries({ queryKey: ['progress', courseId] }),
+  const { data: enrollments = [] } = useQuery({
+    queryKey: ['my-enrollments'],
+    queryFn: () => myEnrolled().then(r => r.data),
+  })
+  const enrollment = enrollments.find((item) => item.course_id === courseId)
+  const { data: progress } = useQuery({
+    queryKey: ['progress', enrollment?.id],
+    queryFn: () => getProgress(enrollment.id).then(r => r.data),
+    enabled: !!enrollment,
+  })
+  const { data: threadHeaders = [] } = useQuery({
+    queryKey: ['threads', courseId, lessonId],
+    queryFn: () => getThreads(courseId, lessonId).then(r => r.data),
+    enabled: !!lessonId,
+  })
+  const { data: threads = [] } = useQuery({
+    queryKey: ['thread-details', courseId, threadHeaders.map((thread) => thread.id)],
+    queryFn: async () => Promise.all(
+      threadHeaders.map((thread) => getThread(courseId, thread.id).then(r => r.data)),
+    ),
+    enabled: threadHeaders.length > 0,
   })
 
-  const completedIds  = progress?.completed_lesson_ids ?? []
-  const isCompleted   = completedIds.includes(Number(lessonId))
+  const complete = useMutation({
+    mutationFn: () => completeLesson(enrollment.id, lessonId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['progress', enrollment?.id] }),
+  })
+
+  const completedIds  = progress?.completions?.map((completion) => completion.lesson_id) ?? []
+  const isCompleted   = completedIds.includes(lessonId)
   const currentIndex  = lessons.findIndex(l => String(l.id) === lessonId)
   const prevLesson    = lessons[currentIndex - 1]
   const nextLesson    = lessons[currentIndex + 1]
+
+  async function submitPost(content) {
+    let thread = threadHeaders[0]
+    if (!thread) {
+      const response = await createThread(courseId, {
+        title: lesson.title,
+        lesson_id: lesson.id,
+      })
+      thread = response.data
+    }
+    await createPost(courseId, thread.id, { content })
+    await qc.invalidateQueries({ queryKey: ['threads', courseId, lessonId] })
+    await qc.invalidateQueries({ queryKey: ['thread-details', courseId] })
+  }
 
   return (
     <div className="max-w-6xl space-y-4">
@@ -196,7 +230,7 @@ export default function LessonPage() {
         <div className="w-56 flex-shrink-0 sticky top-0">
           <LessonList
             lessons={lessons}
-            currentId={Number(lessonId)}
+            currentId={lessonId}
             completedIds={completedIds}
             onSelect={(l) => nav(`/courses/${courseId}/lessons/${l.id}`)}
           />
@@ -208,7 +242,7 @@ export default function LessonPage() {
           <VideoSection lesson={lesson} />
 
           {/* CONTENT SECTION */}
-          <ContentSection lesson={lesson} courseId={courseId} threads={threads} />
+          <ContentSection lesson={lesson} threads={threads} onCreatePost={submitPost} />
 
           {/* Navigation row */}
           <div className="flex items-center justify-between">
@@ -223,10 +257,10 @@ export default function LessonPage() {
             <button
               className={`btn ${isCompleted ? 'btn-secondary' : 'btn-emerald'}`}
               onClick={() => complete.mutate()}
-              disabled={isCompleted || complete.isPending}
+              disabled={!enrollment || isCompleted || complete.isPending}
             >
               <CircleCheck size={14} />
-              {isCompleted ? 'Completed ✓' : complete.isPending ? 'Saving…' : 'Mark complete'}
+              {isCompleted ? 'Completed ✓' : !enrollment ? 'Enroll to track progress' : complete.isPending ? 'Saving…' : 'Mark complete'}
             </button>
 
             <button

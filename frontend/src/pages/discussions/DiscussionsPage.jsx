@@ -1,40 +1,49 @@
 import React, { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { MessageSquare } from 'lucide-react'
-import { getThreads, createPost, deletePost } from '../../api/discussions'
+import { getCourse, getCourses } from '../../api/courses'
+import { myEnrolled } from '../../api/enrollments'
+import { createPost, deletePost, getThread, getThreads } from '../../api/discussions'
 import ThreadList from '../../components/discussions/ThreadList'
-import PostComposer from '../../components/discussions/PostComposer'
-
-const MOCK_THREADS = [
-  {
-    id: 1,
-    lesson_title: 'Lesson 3: Functions',
-    course_title: 'Intro to Python',
-    posts: [
-      { id: 1, author_name: 'Jane D.', author_id: 2, content: 'When should I use a lambda vs a regular function?', created_at: new Date(Date.now() - 7200000).toISOString(), likes: 4, is_deleted: false },
-      { id: 2, author_name: 'Mike K.', author_id: 1, content: 'Use lambdas for short one-off functions in map()/filter(). For reusable logic, use def.', created_at: new Date(Date.now() - 3600000).toISOString(), likes: 7, is_deleted: false, is_instructor: true },
-    ],
-  },
-  {
-    id: 2,
-    lesson_title: 'Lesson 2: JOINs',
-    course_title: 'SQL for Beginners',
-    posts: [
-      { id: 3, author_name: 'Sam R.', author_id: 3, content: 'What is the difference between INNER JOIN and LEFT JOIN?', created_at: new Date(Date.now() - 18000000).toISOString(), likes: 2, is_deleted: false },
-    ],
-  },
-]
+import { useAuth } from '../../hooks/useAuth'
 
 export default function DiscussionsPage() {
   const [courseFilter, setCourseFilter] = useState('')
   const qc = useQueryClient()
+  const { user, isInstructor } = useAuth()
 
-  // Using mock for demo; replace lessonId with real param in a scoped view
-  const threads = MOCK_THREADS.filter(t =>
-    !courseFilter || t.course_title === courseFilter
+  const { data: courses = [] } = useQuery({
+    queryKey: ['discussion-courses', user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      if (isInstructor) {
+        const { data } = await getCourses({ instructor_id: user.id, page_size: 100 })
+        return data.items
+      }
+      const { data: enrollments } = await myEnrolled()
+      return Promise.all(enrollments.map(({ course_id }) =>
+        getCourse(course_id).then((response) => response.data),
+      ))
+    },
+  })
+
+  const { data: allThreads = [] } = useQuery({
+    queryKey: ['all-discussions', courses.map((course) => course.id)],
+    enabled: courses.length > 0,
+    queryFn: async () => {
+      const results = await Promise.all(courses.map(async (course) => {
+        const { data: headers } = await getThreads(course.id)
+        const threads = await Promise.all(headers.map((thread) =>
+          getThread(course.id, thread.id).then((response) => response.data),
+        ))
+        return threads.map((thread) => ({ ...thread, course_title: course.title }))
+      }))
+      return results.flat()
+    },
+  })
+  const threads = allThreads.filter((thread) =>
+    !courseFilter || thread.course_id === courseFilter,
   )
-
-  const courses = [...new Set(MOCK_THREADS.map(t => t.course_title))]
 
   return (
     <div className="max-w-3xl space-y-5">
@@ -45,7 +54,7 @@ export default function DiscussionsPage() {
           </div>
           <div>
             <h1 className="text-xl font-semibold tracking-tight">Discussions</h1>
-            <p className="text-sm text-zinc-400">{threads.reduce((a, t) => a + t.posts.length, 0)} posts</p>
+            <p className="text-sm text-zinc-400">{threads.reduce((total, thread) => total + thread.posts.length, 0)} posts</p>
           </div>
         </div>
         <select
@@ -55,7 +64,7 @@ export default function DiscussionsPage() {
           aria-label="Filter by course"
         >
           <option value="">All courses</option>
-          {courses.map(c => <option key={c} value={c}>{c}</option>)}
+          {courses.map(course => <option key={course.id} value={course.id}>{course.title}</option>)}
         </select>
       </div>
 
@@ -64,18 +73,18 @@ export default function DiscussionsPage() {
           <div key={thread.id} className="card space-y-4">
             <div>
               <p className="text-xs text-zinc-400 font-medium uppercase tracking-wide">{thread.course_title}</p>
-              <h2 className="text-sm font-semibold mt-0.5">{thread.lesson_title}</h2>
+              <h2 className="text-sm font-semibold mt-0.5">{thread.title}</h2>
             </div>
             <ThreadList
               threads={[thread]}
-              onCreatePost={(threadId, text) =>
-                createPost(threadId, { content: text }).then(() =>
-                  qc.invalidateQueries({ queryKey: ['threads'] })
+              onCreatePost={(activeThread, text) =>
+                createPost(activeThread.course_id, activeThread.id, { content: text }).then(() =>
+                  qc.invalidateQueries({ queryKey: ['all-discussions'] })
                 )
               }
-              onDeletePost={(postId) =>
-                deletePost(postId).then(() =>
-                  qc.invalidateQueries({ queryKey: ['threads'] })
+              onDeletePost={(activeThread, postId) =>
+                deletePost(activeThread.course_id, activeThread.id, postId).then(() =>
+                  qc.invalidateQueries({ queryKey: ['all-discussions'] })
                 )
               }
             />

@@ -1,6 +1,11 @@
 import api from './axios'
-export const getThreads  = (lId)       => api.get(`/lessons/${lId}/threads`)
-export const createThread= (lId, data) => api.post(`/lessons/${lId}/threads`, data)
-export const getPosts    = (tId)        => api.get(`/threads/${tId}/posts`)
-export const createPost  = (tId, data) => api.post(`/threads/${tId}/posts`, data)
-export const deletePost  = (pId)        => api.delete(`/posts/${pId}`)
+export const getThreads = (courseId, lessonId) =>
+  api.get(`/courses/${courseId}/discussions/`, { params: { lesson_id: lessonId } })
+export const createThread = (courseId, data) =>
+  api.post(`/courses/${courseId}/discussions/`, data)
+export const getThread = (courseId, threadId) =>
+  api.get(`/courses/${courseId}/discussions/${threadId}`)
+export const createPost = (courseId, threadId, data) =>
+  api.post(`/courses/${courseId}/discussions/${threadId}/posts`, data)
+export const deletePost = (courseId, threadId, postId) =>
+  api.delete(`/courses/${courseId}/discussions/${threadId}/posts/${postId}`)

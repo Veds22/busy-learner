@@ -17,7 +17,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies.auth import get_current_user
@@ -118,7 +118,12 @@ async def get_thread(
     }
 
 
-@router.delete("/{thread_id}", status_code=204)
+@router.delete(
+    "/{thread_id}",
+    status_code=204,
+    response_model=None,
+    response_class=Response,
+)
 async def delete_thread(
     course_id: uuid.UUID,
     thread_id: uuid.UUID,
@@ -175,7 +180,12 @@ async def create_post(
     )
 
 
-@router.delete("/{thread_id}/posts/{post_id}", status_code=204)
+@router.delete(
+    "/{thread_id}/posts/{post_id}",
+    status_code=204,
+    response_model=None,
+    response_class=Response,
+)
 async def delete_post(
     course_id: uuid.UUID,
     thread_id: uuid.UUID,

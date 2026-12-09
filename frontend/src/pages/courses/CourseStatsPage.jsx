@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { getCourseStats } from '../../api/stats'
-import EnrollmentBreakdown from '../../components/dashboard/EnrollmentBreakdown'
+import CompletionsChart from '../../components/dashboard/CompletionsChart'
 
 export default function CourseStatsPage() {
   const { id } = useParams()
@@ -20,12 +20,12 @@ export default function CourseStatsPage() {
       {isLoading ? <div className="animate-pulse h-48 bg-zinc-100 dark:bg-zinc-800 rounded-xl" /> : (
         <div className="card">
           <div className="grid grid-cols-3 gap-4 mb-6">
-            <div className="text-center"><p className="text-2xl font-semibold">{data?.enrolled ?? 0}</p><p className="text-xs text-zinc-400 mt-1">Enrolled</p></div>
+            <div className="text-center"><p className="text-2xl font-semibold">{data?.total_enrollments ?? 0}</p><p className="text-xs text-zinc-400 mt-1">Enrolled</p></div>
             <div className="text-center"><p className="text-2xl font-semibold">{data?.completed ?? 0}</p><p className="text-xs text-zinc-400 mt-1">Completed</p></div>
             <div className="text-center"><p className="text-2xl font-semibold">{data?.completion_rate ?? '—'}%</p><p className="text-xs text-zinc-400 mt-1">Rate</p></div>
           </div>
-          <h2 className="text-sm font-semibold mb-3">Lesson completion</h2>
-          <EnrollmentBreakdown courses={data?.lessons ?? []} />
+          <h2 className="text-sm font-semibold mb-3">Weekly lesson completions</h2>
+          <CompletionsChart data={data?.weekly_completions ?? []} />
         </div>
       )}
     </div>

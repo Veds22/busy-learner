@@ -15,6 +15,8 @@ class Settings(BaseSettings):
 
     # AI
     ai_api_key: str = ""
+    ai_provider: str = "gemini"           # gemini | openai | anthropic
+    ai_model: str = "gemini-2.0-flash"    # model name for the chosen provider
 
     # Debug 
     debug: bool = False

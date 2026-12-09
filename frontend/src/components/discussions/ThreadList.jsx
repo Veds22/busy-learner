@@ -19,19 +19,20 @@ export default function ThreadList({ threads = [], onCreatePost, onDeletePost })
     <div className="flex flex-col gap-6">
       {threads.map((thread) => (
         <div key={thread.id} className="flex flex-col gap-3">
+          {thread.title && <h3 className="text-sm font-semibold">{thread.title}</h3>}
           {thread.posts?.map((post) => (
             <PostItem
               key={post.id}
               post={post}
               onReply={() => setOpenThread(openThread === thread.id ? null : thread.id)}
-              onDelete={(id) => onDeletePost?.(id)}
+              onDelete={(id) => onDeletePost?.(thread, id)}
             />
           ))}
           {openThread === thread.id && (
             <div className="pl-11">
               <PostComposer
                 placeholder="Reply to thread…"
-                onSubmit={(text) => { onCreatePost?.(thread.id, text); setOpenThread(null) }}
+                onSubmit={(text) => { onCreatePost?.(thread, text); setOpenThread(null) }}
               />
             </div>
           )}

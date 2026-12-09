@@ -26,8 +26,8 @@ export default function BulkEnrollPage() {
     setResults([])
     try {
       const list = emails.split('\n').map(e => e.trim()).filter(Boolean)
-      const { data: res } = await bulkEnroll({ course_id: Number(courseId), emails: list })
-      setResults(res)
+      const { data: res } = await bulkEnroll({ course_id: courseId, emails: list })
+      setResults(res.results)
     } catch (err) {
       console.error(err)
     } finally {

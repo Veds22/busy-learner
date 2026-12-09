@@ -1,10 +1,11 @@
+import { apiBaseURL } from './axios'
+
 export async function askAI({ mode, question, courseId, lessonId }, onChunk, onDone, onError) {
   const raw   = localStorage.getItem('bl-auth')
   const token = raw ? JSON.parse(raw)?.state?.token : null
-  const base  = import.meta.env.VITE_API_URL ?? '/api'
 
   try {
-    const res = await fetch(`${base}/ai/ask`, {
+    const res = await fetch(`${apiBaseURL}/ai/ask`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -5,11 +5,6 @@ import { getAlerts } from '../../api/alerts'
 import AlertItem from '../../components/alerts/AlertItem'
 import { useAlertStore } from '../../store/alertStore'
 
-const MOCK_ALERTS = [
-  { enrollment_id: 1, course_id: 1, course_title: 'Intro to Python',    last_progress_at: new Date(Date.now() - 15 * 86400000).toISOString() },
-  { enrollment_id: 2, course_id: 4, course_title: 'ML Foundations',     last_progress_at: new Date(Date.now() - 21 * 86400000).toISOString() },
-]
-
 export default function AlertsPage() {
   const setAlerts = useAlertStore(s => s.setAlerts)
   const alerts    = useAlertStore(s => s.alerts)
@@ -17,11 +12,10 @@ export default function AlertsPage() {
   useQuery({
     queryKey: ['alerts'],
     queryFn:  () => getAlerts().then(r => { setAlerts(r.data); return r.data }),
-    placeholderData: MOCK_ALERTS,
     onSuccess: setAlerts,
   })
 
-  const displayed = alerts.length ? alerts : MOCK_ALERTS
+  const displayed = alerts
 
   return (
     <div className="max-w-2xl space-y-5">
@@ -51,7 +45,7 @@ export default function AlertsPage() {
         <p className="text-xs text-zinc-400 leading-relaxed">
           <strong className="text-zinc-500">How this works:</strong> Alerts are computed server-side using the query:
           <code className="ml-1 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded px-1 text-[11px]">
-            last_progress_at &lt; now()-14d AND (alert_dismissed_at IS NULL OR last_progress_at &gt; alert_dismissed_at)
+            last_activity_at &lt; now()-14d AND alert_dismissed = false
           </code>
         </p>
       </div>

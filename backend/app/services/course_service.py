@@ -31,7 +31,7 @@ async def create_course(
     course = Course(
         title=title,
         description=description,
-        category=category,
+        category=category or "General",
         instructor_id=instructor_id,
         status=CourseStatus.draft,
     )

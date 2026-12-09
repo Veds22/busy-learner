@@ -7,8 +7,8 @@ export default function CourseFilters({ params, onChange }) {
       <div className="relative">
         <input
           type="search"
-          value={params.search ?? ''}
-          onChange={(e) => set('search', e.target.value)}
+          value={params.q ?? ''}
+          onChange={(e) => set('q', e.target.value)}
           placeholder="Search courses…"
           className="field w-56 pl-3"
           aria-label="Search courses"
@@ -20,7 +20,7 @@ export default function CourseFilters({ params, onChange }) {
         <option value="draft">Draft</option>
         <option value="archived">Archived</option>
       </select>
-      <select className="field w-40" value={params.sort ?? 'enrollment_count'} onChange={(e) => set('sort', e.target.value)} aria-label="Sort by">
+      <select className="field w-40" value={params.sort_by ?? 'enrollment_count'} onChange={(e) => set('sort_by', e.target.value)} aria-label="Sort by">
         <option value="enrollment_count">Most popular</option>
         <option value="created_at">Newest</option>
         <option value="title">Title A–Z</option>

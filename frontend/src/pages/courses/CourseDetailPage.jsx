@@ -1,23 +1,48 @@
 import React from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Users, BookOpen, BarChart2 } from 'lucide-react'
 import { useCourse, usePublishCourse, useArchiveCourse } from '../../hooks/useCourses'
 import StatusBadge from '../../components/courses/StatusBadge'
 import { useAuth } from '../../hooks/useAuth'
-import { enroll } from '../../api/enrollments'
+import { enroll, myEnrolled } from '../../api/enrollments'
+import { getLessons } from '../../api/lessons'
 
 export default function CourseDetailPage() {
   const { id }             = useParams()
   const nav                = useNavigate()
+  const queryClient        = useQueryClient()
   const { isInstructor }   = useAuth()
   const { data: course, isLoading } = useCourse(id)
+  const {
+    data: enrollments = [],
+    isLoading: enrollmentsLoading,
+    isError: enrollmentsError,
+  } = useQuery({
+    queryKey: ['my-enrollments'],
+    queryFn: () => myEnrolled().then((response) => response.data),
+    enabled: !isInstructor,
+  })
+  const { data: lessons = [] } = useQuery({
+    queryKey: ['lessons', id],
+    queryFn: () => getLessons(id).then((response) => response.data),
+    enabled: !!id,
+  })
   const publish            = usePublishCourse()
   const archive            = useArchiveCourse()
+  const enrollment = enrollments.find((item) => item.course_id === id)
+  const enrollmentMutation = useMutation({
+    mutationFn: () => enroll(id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['my-enrollments'] })
+      nav('/my-courses')
+    },
+  })
 
   if (isLoading) return <div className="animate-pulse h-64 bg-zinc-100 dark:bg-zinc-800 rounded-xl" />
   if (!course)   return <p className="text-zinc-400">Course not found.</p>
 
-  const canPublish = course.status === 'draft' && course.lesson_count > 0
+  const canPublish = course.status === 'draft' && lessons.length > 0
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -39,8 +64,10 @@ export default function CourseDetailPage() {
             <h1 className="text-xl font-semibold tracking-tight">{course.title}</h1>
             <p className="text-sm text-zinc-400 mt-1">{course.description}</p>
             <div className="flex items-center gap-4 mt-3 text-sm text-zinc-500">
-              <span className="flex items-center gap-1.5"><BookOpen size={14} /> {course.lesson_count} lessons</span>
-              <span className="flex items-center gap-1.5"><Users size={14} /> {course.enrollment_count} enrolled</span>
+              <span className="flex items-center gap-1.5"><BookOpen size={14} /> {lessons.length} lessons</span>
+              {course.enrollment_count != null && (
+                <span className="flex items-center gap-1.5"><Users size={14} /> {course.enrollment_count} enrolled</span>
+              )}
             </div>
           </div>
           <div className="flex flex-col gap-2">
@@ -57,9 +84,31 @@ export default function CourseDetailPage() {
                 )}
               </>
             ) : (
-              <button className="btn btn-primary" onClick={() => enroll(id).then(() => nav(`/my-courses`))}>
-                Enroll now
-              </button>
+              <>
+                {enrollmentMutation.isError && (
+                  <p className="text-sm text-red-600" role="alert">
+                    {enrollmentMutation.error.response?.data?.detail ?? 'Enrollment failed. Please try again.'}
+                  </p>
+                )}
+                {enrollmentsError && (
+                  <p className="text-sm text-red-600" role="alert">
+                    Could not check your enrollment. Refresh the page and try again.
+                  </p>
+                )}
+                {enrollment ? (
+                  <button className="btn btn-primary" onClick={() => nav('/my-courses')}>
+                    Continue learning
+                  </button>
+                ) : (
+                  <button
+                    className="btn btn-primary"
+                    disabled={enrollmentsLoading || enrollmentsError || enrollmentMutation.isPending}
+                    onClick={() => enrollmentMutation.mutate()}
+                  >
+                    {enrollmentMutation.isPending ? 'Enrolling…' : 'Enroll now'}
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -68,9 +117,9 @@ export default function CourseDetailPage() {
       {/* Lessons list preview */}
       <div className="card">
         <h2 className="text-sm font-semibold mb-4">Lessons</h2>
-        {course.lessons?.length ? (
+        {lessons.length ? (
           <ol className="space-y-2">
-            {course.lessons.map((l, i) => (
+            {lessons.map((l, i) => (
               <li key={l.id}
                 className="flex items-center gap-3 p-3 rounded-lg hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer transition-all"
                 onClick={() => nav(`/courses/${id}/lessons/${l.id}`)}
