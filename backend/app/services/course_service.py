@@ -127,7 +127,7 @@ async def transition_course_status(
 ) -> Course:
     course = await _owned_course(db, course_id, instructor_id)
 
-    if not course.can_transition_to(new_status):
+    if not course.status.can_transition_to(new_status):
         raise ValueError(
             f"Cannot transition course from '{course.status.value}' to '{new_status.value}'."
         )

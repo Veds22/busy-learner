@@ -113,11 +113,13 @@ async def delete_thread(
     if not thread:
         raise ValueError("Thread not found.")
 
-    if actor_role != UserRole.instructor and thread.created_by != actor_id:
-        raise ValueError("Access denied — only the thread creator or instructor can delete.")
-
     if actor_role == UserRole.instructor:
-        await _assert_instructor_owns_course(db, thread.course_id, actor_id)
+        if thread.created_by == actor_id:
+            await _assert_course_access(db, thread.course_id, actor_id, actor_role)
+        else:
+            await _assert_instructor_owns_course(db, thread.course_id, actor_id)
+    elif thread.created_by != actor_id:
+        raise ValueError("Access denied — only the thread creator or instructor can delete.")
 
     await db.delete(thread)
     await db.commit()
@@ -220,7 +222,7 @@ async def soft_delete_post(
     actor_id: uuid.UUID,
     actor_role: UserRole,
 ) -> DiscussionPost:
-    """Learner soft-deletes their own post."""
+    """A discussion participant soft-deletes their own post."""
     post = await _get_post_or_raise(db, post_id)
     if post.author_id != actor_id:
         raise ValueError("You can only delete your own posts.")
@@ -241,6 +243,33 @@ async def soft_delete_post(
     await db.commit()
     await db.refresh(post)
     return post
+
+
+async def delete_post(
+    db: AsyncSession,
+    *,
+    post_id: uuid.UUID,
+    actor_id: uuid.UUID,
+    actor_role: UserRole,
+) -> None:
+    post = await _get_post_or_raise(db, post_id)
+    thread = await _get_thread_or_raise(db, post.thread_id)
+
+    if actor_role == UserRole.instructor:
+        course_result = await db.execute(
+            select(Course).where(Course.id == thread.course_id)
+        )
+        course = course_result.scalar_one_or_none()
+        if course and course.instructor_id == actor_id:
+            await hard_delete_post(db, post_id=post_id, instructor_id=actor_id)
+            return
+
+    await soft_delete_post(
+        db,
+        post_id=post_id,
+        actor_id=actor_id,
+        actor_role=actor_role,
+    )
 
 
 async def hard_delete_post(
@@ -277,20 +306,41 @@ async def _assert_course_access(
     role: UserRole,
 ) -> None:
     """
-    Instructors: must own the course.
-    Learners: must be enrolled in the course.
+    Course owners and enrolled participants may access discussions.
     """
     if role == UserRole.instructor:
-        await _assert_instructor_owns_course(db, course_id, user_id)
-    else:
-        enroll_result = await db.execute(
-            select(Enrollment).where(
-                Enrollment.course_id == course_id,
-                Enrollment.learner_id == user_id,
-            )
+        course_result = await db.execute(
+            select(Course).where(Course.id == course_id)
         )
-        if not enroll_result.scalar_one_or_none():
-            raise ValueError("You must be enrolled in this course to participate in discussions.")
+        course = course_result.scalar_one_or_none()
+        if course is None:
+            raise ValueError("Course not found.")
+        if course.instructor_id == user_id:
+            return
+
+    enroll_result = await db.execute(
+        select(Enrollment).where(
+            Enrollment.course_id == course_id,
+            Enrollment.learner_id == user_id,
+        )
+    )
+    if not enroll_result.scalar_one_or_none():
+        raise ValueError("You must be enrolled in this course to participate in discussions.")
+
+
+async def is_course_owner(
+    db: AsyncSession,
+    *,
+    course_id: uuid.UUID,
+    instructor_id: uuid.UUID,
+) -> bool:
+    result = await db.execute(
+        select(Course).where(
+            Course.id == course_id,
+            Course.instructor_id == instructor_id,
+        )
+    )
+    return result.scalar_one_or_none() is not None
 
 
 async def _assert_instructor_owns_course(

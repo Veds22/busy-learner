@@ -7,13 +7,16 @@ import StatusBadge from '../../components/courses/StatusBadge'
 import { useAuth } from '../../hooks/useAuth'
 import { enroll, myEnrolled } from '../../api/enrollments'
 import { getLessons } from '../../api/lessons'
+import { getProgress } from '../../api/progress'
+import { getResumeLessonId } from '../../utils/courseProgress'
 
 export default function CourseDetailPage() {
   const { id }             = useParams()
   const nav                = useNavigate()
   const queryClient        = useQueryClient()
-  const { isInstructor }   = useAuth()
+  const { user, isInstructor } = useAuth()
   const { data: course, isLoading } = useCourse(id)
+  const canManageCourse = isInstructor && course?.instructor_id === user?.id
   const {
     data: enrollments = [],
     isLoading: enrollmentsLoading,
@@ -21,9 +24,8 @@ export default function CourseDetailPage() {
   } = useQuery({
     queryKey: ['my-enrollments'],
     queryFn: () => myEnrolled().then((response) => response.data),
-    enabled: !isInstructor,
   })
-  const { data: lessons = [] } = useQuery({
+  const { data: lessons = [], isLoading: lessonsLoading } = useQuery({
     queryKey: ['lessons', id],
     queryFn: () => getLessons(id).then((response) => response.data),
     enabled: !!id,
@@ -31,10 +33,25 @@ export default function CourseDetailPage() {
   const publish            = usePublishCourse()
   const archive            = useArchiveCourse()
   const enrollment = enrollments.find((item) => item.course_id === id)
+  const {
+    data: progress,
+    isLoading: progressLoading,
+    isError: progressError,
+  } = useQuery({
+    queryKey: ['progress', enrollment?.id],
+    queryFn: () => getProgress(enrollment.id).then((response) => response.data),
+    enabled: !!enrollment,
+  })
+  const resumeLessonId = getResumeLessonId(lessons, progress?.completions)
   const enrollmentMutation = useMutation({
     mutationFn: () => enroll(id),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['my-enrollments'] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['my-enrollments'] }),
+        queryClient.invalidateQueries({ queryKey: ['my-courses'] }),
+        queryClient.invalidateQueries({ queryKey: ['courses'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+      ])
       nav('/my-courses')
     },
   })
@@ -55,9 +72,9 @@ export default function CourseDetailPage() {
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-2 flex-wrap">
               <StatusBadge status={course.status} />
-              {isInstructor && course.status === 'published' && (
+              {canManageCourse && course.status === 'published' && (
                 <button className="tag tag-indigo cursor-pointer hover:opacity-80" onClick={() => nav(`/courses/${id}/stats`)}>
-                  <BarChart2 size={11} /> View stats
+                  <BarChart2 size={11} /> Stats & learners
                 </button>
               )}
             </div>
@@ -71,45 +88,72 @@ export default function CourseDetailPage() {
             </div>
           </div>
           <div className="flex flex-col gap-2">
-            {isInstructor ? (
+            {canManageCourse && (
               <>
                 {canPublish && (
-                  <button className="btn btn-emerald btn-sm" onClick={() => publish.mutate(id)}>Publish</button>
+                  <button
+                    className="btn btn-emerald btn-sm"
+                    disabled={publish.isPending}
+                    onClick={() => publish.mutate(id)}
+                  >
+                    {publish.isPending ? 'Publishing…' : 'Publish'}
+                  </button>
+                )}
+                {publish.isError && (
+                  <p className="text-sm text-red-600" role="alert">
+                    {publish.error.response?.data?.detail ?? 'Could not publish course. Please try again.'}
+                  </p>
                 )}
                 {!canPublish && course.status === 'draft' && (
                   <span className="tag tag-amber text-xs">Add lessons to publish</span>
                 )}
                 {course.status === 'published' && (
-                  <button className="btn btn-secondary btn-sm" onClick={() => archive.mutate(id)}>Archive</button>
-                )}
-              </>
-            ) : (
-              <>
-                {enrollmentMutation.isError && (
-                  <p className="text-sm text-red-600" role="alert">
-                    {enrollmentMutation.error.response?.data?.detail ?? 'Enrollment failed. Please try again.'}
-                  </p>
-                )}
-                {enrollmentsError && (
-                  <p className="text-sm text-red-600" role="alert">
-                    Could not check your enrollment. Refresh the page and try again.
-                  </p>
-                )}
-                {enrollment ? (
-                  <button className="btn btn-primary" onClick={() => nav('/my-courses')}>
-                    Continue learning
-                  </button>
-                ) : (
                   <button
-                    className="btn btn-primary"
-                    disabled={enrollmentsLoading || enrollmentsError || enrollmentMutation.isPending}
-                    onClick={() => enrollmentMutation.mutate()}
+                    className="btn btn-secondary btn-sm"
+                    disabled={archive.isPending}
+                    onClick={() => archive.mutate(id)}
                   >
-                    {enrollmentMutation.isPending ? 'Enrolling…' : 'Enroll now'}
+                    {archive.isPending ? 'Archiving…' : 'Archive'}
                   </button>
                 )}
               </>
             )}
+            {enrollmentMutation.isError && (
+              <p className="text-sm text-red-600" role="alert">
+                {enrollmentMutation.error.response?.data?.detail ?? 'Enrollment failed. Please try again.'}
+              </p>
+            )}
+            {enrollmentsError && (
+              <p className="text-sm text-red-600" role="alert">
+                Could not check your enrollment. Refresh the page and try again.
+              </p>
+            )}
+            {enrollment && progressError && (
+              <p className="text-sm text-red-600" role="alert">
+                Could not load your course progress. Please try again.
+              </p>
+            )}
+            {enrollment ? (
+              <button
+                className="btn btn-primary"
+                disabled={lessonsLoading || progressLoading || progressError}
+                onClick={() => nav(
+                  resumeLessonId
+                    ? `/courses/${id}/lessons/${resumeLessonId}`
+                    : `/courses/${id}`,
+                )}
+              >
+                {enrollment.progress === 'completed' ? 'Review course' : 'Continue learning'}
+              </button>
+            ) : course.status === 'published' ? (
+              <button
+                className="btn btn-primary"
+                disabled={enrollmentsLoading || enrollmentsError || enrollmentMutation.isPending}
+                onClick={() => enrollmentMutation.mutate()}
+              >
+                {enrollmentMutation.isPending ? 'Enrolling…' : 'Enroll now'}
+              </button>
+            ) : null}
           </div>
         </div>
       </div>
@@ -121,7 +165,7 @@ export default function CourseDetailPage() {
           <ol className="space-y-2">
             {lessons.map((l, i) => (
               <li key={l.id}
-                className="flex items-center gap-3 p-3 rounded-lg hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer transition-all"
+                className="flex items-center gap-3 p-3 rounded-lg hover:bg-zinc-50 dark:hover:bg-zinc-700 cursor-pointer transition-all"
                 onClick={() => nav(`/courses/${id}/lessons/${l.id}`)}
               >
                 <span className="w-6 h-6 rounded-full bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300 flex items-center justify-center text-xs font-semibold flex-shrink-0">{i + 1}</span>
@@ -133,7 +177,7 @@ export default function CourseDetailPage() {
         ) : (
           <p className="text-sm text-zinc-400">No lessons yet.</p>
         )}
-        {isInstructor && (
+        {canManageCourse && (
           <button className="btn btn-secondary btn-sm mt-4" onClick={() => nav(`/courses/${id}/lessons/new/edit`)}>
             + Add lesson
           </button>

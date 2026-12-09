@@ -21,14 +21,19 @@ export default function LoginPage() {
       setAuth(data.access_token, data.user)
       nav('/dashboard', { replace: true })
     } catch (err) {
-      setError(err.response?.data?.detail ?? 'Login failed')
+      const detail = err.response?.data?.detail
+      setError(
+        typeof detail === 'string'
+          ? detail
+          : 'Unable to sign in. Check your email and password and try again.',
+      )
     } finally {
       setLoad(false)
     }
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-900 p-4">
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center mb-8">
           <div className="w-12 h-12 rounded-xl bg-brand-600 flex items-center justify-center mb-4">
@@ -39,7 +44,7 @@ export default function LoginPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="card flex flex-col gap-4" noValidate>
-          {error && <div className="alert alert-red text-sm">{error}</div>}
+          {error && <div className="alert alert-red text-sm" role="alert" aria-live="polite">{error}</div>}
 
           <div>
             <label className="block text-sm font-medium mb-1.5" htmlFor="email">Email</label>

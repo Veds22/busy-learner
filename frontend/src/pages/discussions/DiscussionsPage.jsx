@@ -58,7 +58,7 @@ export default function DiscussionsPage() {
           </div>
         </div>
         <select
-          className="field w-48"
+          className="field w-full sm:w-48"
           value={courseFilter}
           onChange={e => setCourseFilter(e.target.value)}
           aria-label="Filter by course"
@@ -77,6 +77,7 @@ export default function DiscussionsPage() {
             </div>
             <ThreadList
               threads={[thread]}
+              canModerate={isInstructor}
               onCreatePost={(activeThread, text) =>
                 createPost(activeThread.course_id, activeThread.id, { content: text }).then(() =>
                   qc.invalidateQueries({ queryKey: ['all-discussions'] })

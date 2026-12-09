@@ -26,6 +26,7 @@ class LogEventType(str, enum.Enum):
     # Enrollment events
     enrollment_created = "enrollment_created"
     enrollment_bulk = "enrollment_bulk"
+    enrollment_removed = "enrollment_removed"
     progress_updated = "progress_updated"
 
     # Discussion

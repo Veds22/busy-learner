@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime, timedelta, timezone
 
 from jose import JWTError, jwt
@@ -6,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.models.refresh_session import RefreshSession
 from app.models.user import User
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -24,7 +26,7 @@ def verify_password(plain: str, hashed: str) -> bool:
 # ── JWT helpers ────────────────────────────────────────────────────────────────
 
 def create_access_token(data: dict) -> str:
-    payload = data.copy()
+    payload = {"type": "access", **data}
     expire = datetime.now(timezone.utc) + timedelta(
         minutes=settings.access_token_expire_minutes
     )
@@ -34,7 +36,108 @@ def create_access_token(data: dict) -> str:
 
 def decode_access_token(token: str) -> dict:
     """Raises JWTError if token is invalid or expired."""
-    return jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+    payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+    if payload.get("type", "access") != "access":
+        raise JWTError("Invalid token type")
+    return payload
+
+
+def create_refresh_token(
+    *,
+    user_id: uuid.UUID,
+    session_id: uuid.UUID,
+    expires_at: datetime,
+) -> str:
+    return jwt.encode(
+        {
+            "sub": str(user_id),
+            "jti": str(session_id),
+            "type": "refresh",
+            "exp": expires_at,
+        },
+        settings.secret_key,
+        algorithm=settings.algorithm,
+    )
+
+
+def decode_refresh_token(token: str) -> dict:
+    payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+    if payload.get("type") != "refresh":
+        raise JWTError("Invalid token type")
+    return payload
+
+
+async def create_refresh_session(db: AsyncSession, user_id: uuid.UUID) -> str:
+    session_id = uuid.uuid4()
+    expires_at = datetime.now(timezone.utc) + timedelta(
+        days=settings.refresh_token_expire_days
+    )
+    db.add(
+        RefreshSession(
+            id=session_id,
+            user_id=user_id,
+            expires_at=expires_at,
+        )
+    )
+    return create_refresh_token(
+        user_id=user_id,
+        session_id=session_id,
+        expires_at=expires_at,
+    )
+
+
+async def refresh_access_token(
+    db: AsyncSession,
+    refresh_token: str,
+) -> tuple[str, str]:
+    try:
+        payload = decode_refresh_token(refresh_token)
+        user_id = uuid.UUID(payload["sub"])
+        session_id = uuid.UUID(payload["jti"])
+    except (JWTError, KeyError, ValueError) as exc:
+        raise ValueError("Invalid or expired refresh token.") from exc
+
+    result = await db.execute(
+        select(RefreshSession)
+        .where(
+            RefreshSession.id == session_id,
+            RefreshSession.user_id == user_id,
+        )
+        .with_for_update()
+    )
+    session = result.scalar_one_or_none()
+    now = datetime.now(timezone.utc)
+    if session is None or session.revoked_at is not None or session.expires_at <= now:
+        raise ValueError("Refresh session is no longer valid.")
+
+    user = await get_user_by_id(db, str(user_id))
+    if user is None or not user.is_active:
+        session.revoked_at = now
+        raise ValueError("User account is inactive.")
+
+    session.revoked_at = now
+    access_token = create_access_token({"sub": str(user.id), "role": user.role})
+    rotated_refresh_token = await create_refresh_session(db, user.id)
+    return access_token, rotated_refresh_token
+
+
+async def revoke_refresh_session(db: AsyncSession, refresh_token: str) -> bool:
+    try:
+        payload = decode_refresh_token(refresh_token)
+        session_id = uuid.UUID(payload["jti"])
+    except (JWTError, KeyError, ValueError):
+        return False
+
+    result = await db.execute(
+        select(RefreshSession)
+        .where(RefreshSession.id == session_id)
+        .with_for_update()
+    )
+    session = result.scalar_one_or_none()
+    if session is None or session.revoked_at is not None:
+        return False
+    session.revoked_at = datetime.now(timezone.utc)
+    return True
 
 
 # ── DB helpers ─────────────────────────────────────────────────────────────────

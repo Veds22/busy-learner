@@ -30,7 +30,7 @@ export default function LandingNav() {
     <nav
       className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
         scrolled
-          ? 'bg-[#0D0F1C]/90 dark:bg-[#0D0F1C]/95 backdrop-blur-xl border-b border-white/[0.07]'
+          ? 'bg-[#151823]/90 dark:bg-[#151823]/95 backdrop-blur-xl border-b border-white/[0.07]'
           : 'bg-transparent border-b border-transparent'
       }`}
       aria-label="Main navigation"

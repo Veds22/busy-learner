@@ -96,7 +96,14 @@ async def get_thread(
             actor_role=current_user.role,
         )
         # Instructors can see soft-deleted content
-        include_deleted = current_user.role == UserRole.instructor
+        include_deleted = (
+            current_user.role == UserRole.instructor
+            and await discussion_service.is_course_owner(
+                db,
+                course_id=thread.course_id,
+                instructor_id=current_user.id,
+            )
+        )
         posts = await discussion_service.list_posts(
             db,
             thread_id=thread_id,
@@ -194,22 +201,15 @@ async def delete_post(
     current_user: CurrentUser,
 ) -> None:
     """
-    Learners: soft-delete their own posts (sets deleted_at).
-    Instructors: hard-delete any post in their course.
+    Participants: soft-delete their own posts (sets deleted_at).
+    Course instructors: hard-delete any post in their course.
     """
     try:
-        if current_user.role == UserRole.instructor:
-            await discussion_service.hard_delete_post(
-                db,
-                post_id=post_id,
-                instructor_id=current_user.id,
-            )
-        else:
-            await discussion_service.soft_delete_post(
-                db,
-                post_id=post_id,
-                actor_id=current_user.id,
-                actor_role=current_user.role,
-            )
+        await discussion_service.delete_post(
+            db,
+            post_id=post_id,
+            actor_id=current_user.id,
+            actor_role=current_user.role,
+        )
     except ValueError as exc:
         raise HTTPException(403, str(exc))

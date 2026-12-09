@@ -1,7 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { Send } from 'lucide-react'
 import { useSSE } from '../../hooks/useSSE'
+import { useAIChatStore } from '../../store/aiChatStore'
 import StreamingText from './StreamingText'
+
+const EMPTY_MESSAGES = []
 
 function Message({ msg }) {
   if (msg.role === 'user') {
@@ -28,25 +31,22 @@ function Message({ msg }) {
 }
 
 export default function AIChat({ mode = 'recommend', courseId, lessonId }) {
-  const [messages, setMessages] = useState([
-    { role: 'assistant', content: 'Hi! Ask me anything about courses or lesson content.', streaming: false },
-  ])
+  const conversationKey = mode === 'lesson_qa' && lessonId
+    ? `lesson:${lessonId}`
+    : mode
+  const messages = useAIChatStore((state) => state.conversations[conversationKey] ?? EMPTY_MESSAGES)
+  const addMessage = useAIChatStore((state) => state.addMessage)
+  const updateAssistantMessage = useAIChatStore((state) => state.updateAssistantMessage)
   const [input, setInput] = useState('')
-  const { text, streaming, send, reset } = useSSE()
+  const { text, streaming, error, send } = useSSE()
   const bottomRef = useRef(null)
-  const streamingRef = useRef(false)
+  const activeConversationRef = useRef(conversationKey)
 
   // Append streaming response as a live message
   useEffect(() => {
-    if (!streaming && !text) return
-    setMessages((prev) => {
-      const last = prev[prev.length - 1]
-      if (last?.role === 'assistant' && last.streaming) {
-        return [...prev.slice(0, -1), { ...last, content: text, streaming }]
-      }
-      return [...prev, { role: 'assistant', content: text, streaming }]
-    })
-  }, [text, streaming])
+    if (!text) return
+    updateAssistantMessage(activeConversationRef.current, text, streaming)
+  }, [text, streaming, updateAssistantMessage])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -56,20 +56,29 @@ export default function AIChat({ mode = 'recommend', courseId, lessonId }) {
     const q = input.trim()
     if (!q || streaming) return
     setInput('')
-    setMessages((prev) => [...prev, { role: 'user', content: q }])
-    send({ mode, question: q, courseId, lessonId })
+    activeConversationRef.current = conversationKey
+    const history = messages
+      .filter((message) => message.role === 'user' || message.role === 'assistant')
+      .slice(-20)
+      .map(({ role, content }) => ({ role, content }))
+    addMessage(conversationKey, { role: 'user', content: q, streaming: false })
+    send({ mode, question: q, courseId, lessonId, history })
   }
 
   return (
     <div className="flex flex-col h-full">
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4" aria-live="polite" aria-label="AI chat messages">
+        {messages.length === 0 && (
+          <Message msg={{ role: 'assistant', content: 'Hi! Ask me anything about courses or lesson content.', streaming: false }} />
+        )}
         {messages.map((m, i) => <Message key={i} msg={m} />)}
         <div ref={bottomRef} />
       </div>
 
       {/* Input */}
-      <div className="p-3 border-t border-zinc-200 dark:border-zinc-800">
+      <div className="p-3 border-t border-zinc-200 dark:border-zinc-700">
+        {error && <p className="mb-2 text-xs text-red-600 dark:text-red-400" role="alert">{error}</p>}
         <div className="flex gap-2">
           <input
             className="field flex-1 text-sm"

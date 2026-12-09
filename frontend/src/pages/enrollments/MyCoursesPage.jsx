@@ -5,8 +5,10 @@ import { BookOpen, TriangleAlert } from 'lucide-react'
 import { myEnrolled } from '../../api/enrollments'
 import { getCourse } from '../../api/courses'
 import { getProgress } from '../../api/progress'
+import { getLessons } from '../../api/lessons'
 import StatusBadge from '../../components/courses/StatusBadge'
 import { pct, fmtRelative } from '../../utils/formatDate'
+import { getResumeLessonId } from '../../utils/courseProgress'
 
 export default function MyCoursesPage() {
   const nav = useNavigate()
@@ -15,16 +17,22 @@ export default function MyCoursesPage() {
     queryFn: async () => {
       const { data: enrollments } = await myEnrolled()
       return Promise.all(enrollments.map(async (enrollment) => {
-        const [courseResponse, progressResponse] = await Promise.all([
+        const [courseResponse, progressResponse, lessonsResponse] = await Promise.all([
           getCourse(enrollment.course_id),
           getProgress(enrollment.id),
+          getLessons(enrollment.course_id),
         ])
         const progress = progressResponse.data
+        const resumeLessonId = getResumeLessonId(
+          lessonsResponse.data,
+          progress.completions,
+        )
         return {
           ...enrollment,
           course_title: courseResponse.data.title,
           completed: progress.completed_lessons,
           total: progress.total_lessons,
+          resume_lesson_id: resumeLessonId,
           last_activity_at: enrollment.last_activity_at,
         }
       }))
@@ -44,8 +52,9 @@ export default function MyCoursesPage() {
           {[1,2,3].map(i => <div key={i} className="h-24 animate-pulse bg-zinc-100 dark:bg-zinc-800 rounded-xl" />)}
         </div>
       ) : (
-        <div className="card p-0 overflow-hidden">
-          <table className="tbl" aria-label="My enrolled courses">
+        <div className="card overflow-hidden p-0">
+          <div className="overflow-x-auto">
+          <table className="tbl min-w-[700px]" aria-label="My enrolled courses">
             <thead>
               <tr>
                 <th scope="col">Course</th>
@@ -96,7 +105,11 @@ export default function MyCoursesPage() {
                     <td>
                       <button
                         className={`btn btn-sm ${c.progress === 'completed' ? 'btn-secondary' : 'btn-primary'}`}
-                        onClick={() => nav(`/courses/${c.course_id}`)}
+                        onClick={() => nav(
+                          c.resume_lesson_id
+                            ? `/courses/${c.course_id}/lessons/${c.resume_lesson_id}`
+                            : `/courses/${c.course_id}`,
+                        )}
                       >
                         {c.progress === 'completed' ? 'Review' : 'Resume'}
                       </button>
@@ -106,6 +119,7 @@ export default function MyCoursesPage() {
               })}
             </tbody>
           </table>
+          </div>
         </div>
       )}
     </div>

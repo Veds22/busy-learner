@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.dependencies.auth import get_current_user, require_instructor
 from app.dependencies.db import get_db
 from app.models.activity_log import ActivityLog, LogEventType
+from app.models.course import Course
 from app.models.user import User
 
 router = APIRouter(prefix="/api/activity-log", tags=["activity-log"])
@@ -27,6 +28,7 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 @router.get("/", dependencies=[Depends(require_instructor)])
 async def list_activity_log(
     db: DbDep,
+    current_user: CurrentUser,
     course_id: Optional[uuid.UUID] = Query(None, description="Filter by course"),
     actor_id: Optional[uuid.UUID] = Query(None, description="Filter by actor"),
     event_type: Optional[LogEventType] = Query(None, description="Filter by event type"),
@@ -35,11 +37,14 @@ async def list_activity_log(
 ) -> dict:
     """
     Paginated, filterable activity log. Newest first.
-    Instructor-only. No write endpoints — log is append-only.
+    Instructor-only. Shows activity associated with courses owned by the instructor.
+    No write endpoints — log is append-only.
     """
     stmt = (
         select(ActivityLog, User.full_name.label("actor_name"))
         .outerjoin(User, ActivityLog.actor_id == User.id)
+        .join(Course, ActivityLog.course_id == Course.id)
+        .where(Course.instructor_id == current_user.id)
     )
 
     if course_id:

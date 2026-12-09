@@ -12,7 +12,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,6 +24,7 @@ from app.schemas.enrollment import (
     BulkEnrollRequest,
     BulkEnrollResponse,
     BulkEnrollResult,
+    CourseLearnerOut,
     CourseProgressOut,
     EnrollmentOut,
     EnrollRequest,
@@ -88,6 +89,56 @@ async def my_enrollments(db: DbDep, current_user: CurrentUser) -> list[Enrollmen
     return [EnrollmentOut.model_validate(e) for e in enrollments]
 
 
+@router.get(
+    "/course/{course_id}/learners",
+    response_model=list[CourseLearnerOut],
+    dependencies=[Depends(require_instructor)],
+)
+async def list_course_learners(
+    course_id: uuid.UUID,
+    db: DbDep,
+    current_user: CurrentUser,
+    q: str | None = Query(None, description="Filter enrolled learners by email"),
+) -> list[CourseLearnerOut]:
+    try:
+        learners = await enrollment_service.list_course_enrollments(
+            db,
+            course_id=course_id,
+            instructor_id=current_user.id,
+            email_query=q,
+        )
+    except PermissionError as exc:
+        raise HTTPException(403, str(exc))
+    except ValueError as exc:
+        raise HTTPException(404, str(exc))
+    return [CourseLearnerOut(**learner) for learner in learners]
+
+
+@router.delete(
+    "/course/{course_id}/learners/{enrollment_id}",
+    status_code=204,
+    response_model=None,
+    dependencies=[Depends(require_instructor)],
+)
+async def remove_course_learner(
+    course_id: uuid.UUID,
+    enrollment_id: uuid.UUID,
+    db: DbDep,
+    current_user: CurrentUser,
+) -> None:
+    try:
+        await enrollment_service.remove_course_enrollment(
+            db,
+            course_id=course_id,
+            enrollment_id=enrollment_id,
+            instructor_id=current_user.id,
+        )
+    except PermissionError as exc:
+        raise HTTPException(403, str(exc))
+    except ValueError as exc:
+        raise HTTPException(404, str(exc))
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Bulk enroll (instructor only)
 # ──────────────────────────────────────────────────────────────────────────────
@@ -102,12 +153,18 @@ async def bulk_enroll(
     db: DbDep,
     current_user: CurrentUser,
 ) -> BulkEnrollResponse:
-    results = await enrollment_service.bulk_enroll(
-        db,
-        course_id=body.course_id,
-        emails=[str(e) for e in body.emails],
-        actor_id=current_user.id,
-    )
+    try:
+        results = await enrollment_service.bulk_enroll(
+            db,
+            course_id=body.course_id,
+            emails=[str(e) for e in body.emails],
+            actor_id=current_user.id,
+            instructor_id=current_user.id,
+        )
+    except PermissionError as exc:
+        raise HTTPException(403, str(exc))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
     return BulkEnrollResponse(
         course_id=body.course_id,
         total=len(results),

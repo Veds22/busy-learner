@@ -3,9 +3,9 @@ import { ThumbsUp, Reply, Trash2 } from 'lucide-react'
 import { fmtRelative } from '../../utils/formatDate'
 import { useAuth } from '../../hooks/useAuth'
 
-export default function PostItem({ post, onReply, onDelete }) {
-  const { user, isInstructor } = useAuth()
-  const canDelete = isInstructor || post.author_id === user?.id
+export default function PostItem({ post, onReply, onDelete, canModerate }) {
+  const { user } = useAuth()
+  const canDelete = canModerate || post.author_id === user?.id
   const initials  = (post.author_name ?? 'U').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
 
   return (
@@ -14,7 +14,7 @@ export default function PostItem({ post, onReply, onDelete }) {
         {initials}
       </div>
       <div className="flex-1">
-        <div className="bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl rounded-tl-none px-4 py-3">
+        <div className="bg-zinc-50 dark:bg-zinc-700 border border-zinc-200 dark:border-zinc-600 rounded-xl rounded-tl-none px-4 py-3">
           <div className="flex items-center gap-2 mb-1 flex-wrap">
             <span className="text-sm font-medium">{post.author_name}</span>
             {post.is_instructor && <span className="tag tag-indigo text-[11px] py-0">Instructor</span>}

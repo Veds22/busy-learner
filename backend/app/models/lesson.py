@@ -44,6 +44,18 @@ class Lesson(Base):
     discussion_threads: Mapped[list["DiscussionThread"]] = relationship(  # noqa: F821
         "DiscussionThread", back_populates="lesson", lazy="select"
     )
+    resources: Mapped[list["LessonResource"]] = relationship(  # noqa: F821
+        "LessonResource",
+        back_populates="lesson",
+        lazy="select",
+        cascade="all, delete-orphan",
+    )
+    external_resources: Mapped[list["LessonExternalResource"]] = relationship(  # noqa: F821
+        "LessonExternalResource",
+        back_populates="lesson",
+        lazy="select",
+        cascade="all, delete-orphan",
+    )
 
     def __repr__(self) -> str:
         return f"<Lesson '{self.title}' pos={self.position}>"

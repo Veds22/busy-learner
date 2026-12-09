@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuthStore } from './store/authStore'
 import Sidebar from './components/layout/Sidebar'
@@ -23,12 +23,47 @@ import AlertsPage        from './pages/alerts/AlertsPage'
 import InstructorStatsPage from './pages/stats/InstructorStatsPage'
 
 function AppLayout() {
+  const isLearner = useAuthStore((s) => s.user?.role === 'learner')
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => window.localStorage.getItem('busy-learner-sidebar-collapsed') === 'true',
+  )
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+
+  useEffect(() => {
+    window.localStorage.setItem('busy-learner-sidebar-collapsed', String(sidebarCollapsed))
+  }, [sidebarCollapsed])
+
+  useEffect(() => {
+    if (!mobileSidebarOpen) return undefined
+
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setMobileSidebarOpen(false)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [mobileSidebarOpen])
+
   return (
-    <div className="flex h-screen overflow-hidden">
-      <Sidebar />
-      <div className="flex flex-col flex-1 overflow-hidden">
-        <Navbar />
-        <main className="flex-1 overflow-y-auto p-6" id="main-content">
+    <div className="flex h-[100dvh] min-h-0 overflow-hidden">
+      {mobileSidebarOpen && (
+        <button
+          className="fixed inset-0 z-40 bg-zinc-950/40 md:hidden"
+          onClick={() => setMobileSidebarOpen(false)}
+          aria-label="Close navigation menu"
+        />
+      )}
+      <Sidebar
+        collapsed={sidebarCollapsed}
+        mobileOpen={mobileSidebarOpen}
+        onToggleCollapsed={() => setSidebarCollapsed((collapsed) => !collapsed)}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
+      />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <Navbar
+          sidebarOpen={mobileSidebarOpen}
+          onToggleSidebar={() => setMobileSidebarOpen((open) => !open)}
+        />
+        <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 sm:p-6" id="main-content">
           <Routes>
             <Route index element={<Navigate to="/dashboard" replace />} />
             <Route path="dashboard"          element={<DashboardPage />} />
@@ -47,7 +82,7 @@ function AppLayout() {
           </Routes>
         </main>
       </div>
-      <AIWidget />
+      {isLearner && <AIWidget />}
     </div>
   )
 }

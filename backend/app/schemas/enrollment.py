@@ -39,6 +39,17 @@ class EnrollmentOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class CourseLearnerOut(BaseModel):
+    id: UUID
+    learner_id: UUID
+    learner_name: str
+    learner_email: EmailStr
+    progress: ProgressStatus
+    enrolled_at: datetime
+    completed_at: Optional[datetime] = None
+    last_activity_at: Optional[datetime] = None
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Bulk enroll
 # ──────────────────────────────────────────────────────────────────────────────

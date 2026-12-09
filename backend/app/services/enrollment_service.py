@@ -38,6 +38,21 @@ async def _get_published_course(db: AsyncSession, course_id: uuid.UUID) -> Cours
     return course
 
 
+async def _get_owned_course(
+    db: AsyncSession,
+    *,
+    course_id: uuid.UUID,
+    instructor_id: uuid.UUID,
+) -> Course:
+    result = await db.execute(select(Course).where(Course.id == course_id))
+    course = result.scalar_one_or_none()
+    if course is None:
+        raise ValueError("Course not found.")
+    if course.instructor_id != instructor_id:
+        raise PermissionError("Only the course owner can manage its learners.")
+    return course
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Single enroll
 # ──────────────────────────────────────────────────────────────────────────────
@@ -90,13 +105,20 @@ async def bulk_enroll(
     course_id: uuid.UUID,
     emails: list[str],
     actor_id: uuid.UUID,
+    instructor_id: uuid.UUID,
 ) -> list[dict]:
     """
     Returns a list of dicts: {email, status, enrollment_id | None}
     status: "newly_enrolled" | "already_enrolled" | "unknown"
     Single transaction — all or nothing.
     """
-    course = await _get_published_course(db, course_id)
+    course = await _get_owned_course(
+        db,
+        course_id=course_id,
+        instructor_id=instructor_id,
+    )
+    if course.status != CourseStatus.published:
+        raise ValueError("Enrollment is only allowed for published courses.")
 
     # Resolve emails → users in one query
     users_result = await db.execute(
@@ -321,3 +343,82 @@ async def get_my_enrollments(
         .order_by(Enrollment.enrolled_at.desc())
     )
     return list(result.scalars())
+
+
+async def list_course_enrollments(
+    db: AsyncSession,
+    *,
+    course_id: uuid.UUID,
+    instructor_id: uuid.UUID,
+    email_query: str | None = None,
+) -> list[dict]:
+    await _get_owned_course(
+        db,
+        course_id=course_id,
+        instructor_id=instructor_id,
+    )
+    statement = (
+        select(
+            Enrollment,
+            User.full_name.label("learner_name"),
+            User.email.label("learner_email"),
+        )
+        .join(User, Enrollment.learner_id == User.id)
+        .where(Enrollment.course_id == course_id)
+    )
+    if email_query and email_query.strip():
+        statement = statement.where(User.email.ilike(f"%{email_query.strip()}%"))
+
+    result = await db.execute(
+        statement.order_by(Enrollment.enrolled_at.desc())
+    )
+    return [
+        {
+            "id": enrollment.id,
+            "learner_id": enrollment.learner_id,
+            "learner_name": learner_name,
+            "learner_email": learner_email,
+            "progress": enrollment.progress,
+            "enrolled_at": enrollment.enrolled_at,
+            "completed_at": enrollment.completed_at,
+            "last_activity_at": enrollment.last_activity_at,
+        }
+        for enrollment, learner_name, learner_email in result.all()
+    ]
+
+
+async def remove_course_enrollment(
+    db: AsyncSession,
+    *,
+    course_id: uuid.UUID,
+    enrollment_id: uuid.UUID,
+    instructor_id: uuid.UUID,
+) -> None:
+    await _get_owned_course(
+        db,
+        course_id=course_id,
+        instructor_id=instructor_id,
+    )
+    result = await db.execute(
+        select(Enrollment).where(
+            Enrollment.id == enrollment_id,
+            Enrollment.course_id == course_id,
+        )
+    )
+    enrollment = result.scalar_one_or_none()
+    if enrollment is None:
+        raise ValueError("Enrollment not found in this course.")
+
+    await append_log(
+        db,
+        event_type=LogEventType.enrollment_removed,
+        description=f"Learner {enrollment.learner_id} removed from course {course_id}",
+        actor_id=instructor_id,
+        course_id=course_id,
+        metadata={
+            "learner_id": str(enrollment.learner_id),
+            "enrollment_id": str(enrollment.id),
+        },
+    )
+    await db.delete(enrollment)
+    await db.commit()

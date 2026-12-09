@@ -3,7 +3,12 @@ import { MessageSquarePlus } from 'lucide-react'
 import PostItem from './PostItem'
 import PostComposer from './PostComposer'
 
-export default function ThreadList({ threads = [], onCreatePost, onDeletePost }) {
+export default function ThreadList({
+  threads = [],
+  onCreatePost,
+  onDeletePost,
+  canModerate = false,
+}) {
   const [openThread, setOpenThread] = useState(null)
 
   if (!threads.length) {
@@ -24,6 +29,7 @@ export default function ThreadList({ threads = [], onCreatePost, onDeletePost })
             <PostItem
               key={post.id}
               post={post}
+              canModerate={canModerate}
               onReply={() => setOpenThread(openThread === thread.id ? null : thread.id)}
               onDelete={(id) => onDeletePost?.(thread, id)}
             />

@@ -8,7 +8,7 @@ export default function LessonItem({ lesson, isCurrent, isCompleted, isLocked, o
       className={clsx(
         'flex items-center gap-2.5 w-full px-3 py-2.5 rounded-lg text-sm transition-all text-left',
         isCurrent  && 'bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300',
-        !isCurrent && 'hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400',
+        !isCurrent && 'hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-300',
         isLocked   && 'opacity-50 cursor-not-allowed',
       )}
       onClick={onClick}

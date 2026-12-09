@@ -3,6 +3,7 @@ import { Users, Download, CheckCircle, AlertCircle, HelpCircle } from 'lucide-re
 import { useCourses } from '../../hooks/useCourses'
 import { bulkEnroll, exportCSV } from '../../api/enrollments'
 import { downloadBlob } from '../../utils/csvDownload'
+import { useAuth } from '../../hooks/useAuth'
 
 const STATUS_META = {
   newly_enrolled:  { label: 'Newly enrolled',  Icon: CheckCircle,  cls: 'tag-emerald' },
@@ -16,7 +17,11 @@ export default function BulkEnrollPage() {
   const [results,   setResults]   = useState([])
   const [loading,   setLoading]   = useState(false)
   const [exporting, setExporting] = useState(false)
-  const { data }                  = useCourses({ status: 'published' })
+  const { user }                  = useAuth()
+  const { data }                  = useCourses(
+    { status: 'published', instructor_id: user?.id },
+    !!user?.id,
+  )
   const courses                   = data?.items ?? []
 
   async function handleEnroll(e) {
@@ -95,14 +100,14 @@ export default function BulkEnrollPage() {
           />
         </div>
 
-        <div className="flex gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row">
           <button type="submit" className="btn btn-primary flex-1 justify-center" disabled={loading || !courseId}>
             <Users size={14} />
             {loading ? 'Enrolling…' : 'Enroll learners'}
           </button>
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-secondary justify-center sm:flex-1"
             onClick={handleExport}
             disabled={!courseId || exporting}
             title="Export current enrollments as CSV"
@@ -130,7 +135,8 @@ export default function BulkEnrollPage() {
           </div>
 
           {/* Per-address table */}
-          <table className="tbl text-xs" aria-label="Bulk enroll results">
+          <div className="overflow-x-auto">
+          <table className="tbl min-w-[420px] text-xs" aria-label="Bulk enroll results">
             <thead>
               <tr>
                 <th scope="col">Email</th>
@@ -155,6 +161,7 @@ export default function BulkEnrollPage() {
               })}
             </tbody>
           </table>
+          </div>
         </div>
       )}
     </div>

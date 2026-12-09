@@ -3,7 +3,7 @@ AI Q&A router — POST /api/ai/ask
 Additional Feature C.
 
 Returns a Server-Sent Events (SSE) stream.
-Auth required (any role). Rate limiting left to deployment layer (Render).
+Learner access required. Rate limiting left to deployment layer (Render).
 """
 from __future__ import annotations
 
@@ -13,23 +13,20 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.dependencies.auth import get_current_user
+from app.dependencies.auth import require_learner
 from app.dependencies.db import get_db
-from app.models.user import User
 from app.schemas.ai import AskRequest
 from app.services.ai_service import stream_ai_response
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
 
 DbDep = Annotated[AsyncSession, Depends(get_db)]
-CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
-@router.post("/ask")
+@router.post("/ask", dependencies=[Depends(require_learner)])
 async def ask(
     body: AskRequest,
     db: DbDep,
-    current_user: CurrentUser,
 ) -> StreamingResponse:
     """
     Stream an AI-generated answer as Server-Sent Events.
@@ -38,7 +35,8 @@ async def ask(
     Injects all published courses as context. Use for "which course should I take?" queries.
 
     **mode: lesson_qa**
-    Requires `lesson_id`. Injects that lesson's content. Use for in-lesson Q&A.
+    Requires `lesson_id`. Injects that lesson's Markdown notes and attached Markdown files.
+    Previous user/assistant messages may be supplied as bounded conversation history.
 
     Response format: `text/event-stream`
     Each event: `data: <chunk>\\n\\n`
@@ -50,6 +48,7 @@ async def ask(
             mode=body.mode,
             question=body.question,
             lesson_id=body.lesson_id,
+            history=body.history,
         ),
         media_type="text/event-stream",
         headers={

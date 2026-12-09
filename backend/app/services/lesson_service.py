@@ -6,13 +6,17 @@ Uses log_service.append_log() for every mutation.
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.activity_log import LogEventType
 from app.models.course import Course
+from app.models.lesson_external_resource import LessonExternalResource
 from app.models.lesson import Lesson
+from app.models.lesson_bookmark import LessonBookmark
+from app.models.lesson_resource import LessonResource
 from app.services.log_service import append_log
 
 
@@ -84,6 +88,238 @@ async def get_lesson(
         select(Lesson).where(Lesson.id == lesson_id, Lesson.course_id == course_id)
     )
     return result.scalar_one_or_none()
+
+
+async def get_lesson_bookmark(
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    course_id: uuid.UUID,
+    lesson_id: uuid.UUID,
+) -> bool:
+    await _get_lesson_or_raise(db, lesson_id, course_id)
+    result = await db.execute(
+        select(LessonBookmark).where(
+            LessonBookmark.user_id == user_id,
+            LessonBookmark.lesson_id == lesson_id,
+        )
+    )
+    return result.scalar_one_or_none() is not None
+
+
+async def save_lesson_bookmark(
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    course_id: uuid.UUID,
+    lesson_id: uuid.UUID,
+) -> bool:
+    await _get_lesson_or_raise(db, lesson_id, course_id)
+    result = await db.execute(
+        select(LessonBookmark).where(
+            LessonBookmark.user_id == user_id,
+            LessonBookmark.lesson_id == lesson_id,
+        )
+    )
+    if result.scalar_one_or_none() is None:
+        db.add(LessonBookmark(user_id=user_id, lesson_id=lesson_id))
+        await db.commit()
+    return True
+
+
+async def remove_lesson_bookmark(
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    course_id: uuid.UUID,
+    lesson_id: uuid.UUID,
+) -> bool:
+    await _get_lesson_or_raise(db, lesson_id, course_id)
+    result = await db.execute(
+        select(LessonBookmark).where(
+            LessonBookmark.user_id == user_id,
+            LessonBookmark.lesson_id == lesson_id,
+        )
+    )
+    bookmark = result.scalar_one_or_none()
+    if bookmark is not None:
+        await db.delete(bookmark)
+        await db.commit()
+    return False
+
+
+async def get_lesson_resources(
+    db: AsyncSession,
+    *,
+    course_id: uuid.UUID,
+    lesson_id: uuid.UUID,
+) -> list[dict[str, Any]]:
+    await _get_lesson_or_raise(db, lesson_id, course_id)
+    files_result = await db.execute(
+        select(LessonResource)
+        .where(LessonResource.lesson_id == lesson_id)
+        .order_by(LessonResource.created_at, LessonResource.id)
+    )
+    links_result = await db.execute(
+        select(LessonExternalResource)
+        .where(LessonExternalResource.lesson_id == lesson_id)
+        .order_by(LessonExternalResource.created_at, LessonExternalResource.id)
+    )
+    files = [
+        {
+            "id": resource.id,
+            "lesson_id": resource.lesson_id,
+            "kind": "file",
+            "title": resource.file_name,
+            "url": None,
+            "file_name": resource.file_name,
+            "content_type": resource.content_type,
+            "size_bytes": resource.size_bytes,
+            "created_at": resource.created_at,
+        }
+        for resource in files_result.scalars()
+    ]
+    links = [
+        {
+            "id": resource.id,
+            "lesson_id": resource.lesson_id,
+            "kind": "link",
+            "title": resource.title,
+            "url": resource.url,
+            "file_name": None,
+            "content_type": None,
+            "size_bytes": None,
+            "created_at": resource.created_at,
+        }
+        for resource in links_result.scalars()
+    ]
+    return sorted(files + links, key=lambda resource: resource["created_at"])
+
+
+async def get_lesson_resource(
+    db: AsyncSession,
+    *,
+    course_id: uuid.UUID,
+    lesson_id: uuid.UUID,
+    resource_id: uuid.UUID,
+) -> LessonResource | None:
+    result = await db.execute(
+        select(LessonResource)
+        .join(Lesson, Lesson.id == LessonResource.lesson_id)
+        .where(
+            Lesson.course_id == course_id,
+            Lesson.id == lesson_id,
+            LessonResource.id == resource_id,
+        )
+    )
+    return result.scalar_one_or_none()
+
+
+async def create_lesson_resource(
+    db: AsyncSession,
+    *,
+    course_id: uuid.UUID,
+    lesson_id: uuid.UUID,
+    instructor_id: uuid.UUID,
+    file_name: str,
+    content_type: str,
+    data: bytes,
+) -> LessonResource:
+    await _assert_owns_course(db, course_id, instructor_id)
+    await _get_lesson_or_raise(db, lesson_id, course_id)
+
+    resource = LessonResource(
+        lesson_id=lesson_id,
+        file_name=file_name,
+        content_type=content_type,
+        size_bytes=len(data),
+        data=data,
+    )
+    db.add(resource)
+    await db.flush()
+    await append_log(
+        db,
+        event_type=LogEventType.lesson_updated,
+        description=f"Resource '{file_name}' added to lesson {lesson_id}",
+        actor_id=instructor_id,
+        course_id=course_id,
+        metadata={"lesson_id": str(lesson_id), "resource_id": str(resource.id)},
+    )
+    await db.commit()
+    await db.refresh(resource)
+    return resource
+
+
+async def create_lesson_external_resource(
+    db: AsyncSession,
+    *,
+    course_id: uuid.UUID,
+    lesson_id: uuid.UUID,
+    instructor_id: uuid.UUID,
+    title: str,
+    url: str,
+) -> LessonExternalResource:
+    await _assert_owns_course(db, course_id, instructor_id)
+    await _get_lesson_or_raise(db, lesson_id, course_id)
+
+    resource = LessonExternalResource(lesson_id=lesson_id, title=title, url=url)
+    db.add(resource)
+    await db.flush()
+    await append_log(
+        db,
+        event_type=LogEventType.lesson_updated,
+        description=f"External resource '{title}' added to lesson {lesson_id}",
+        actor_id=instructor_id,
+        course_id=course_id,
+        metadata={"lesson_id": str(lesson_id), "resource_id": str(resource.id)},
+    )
+    await db.commit()
+    await db.refresh(resource)
+    return resource
+
+
+async def delete_lesson_resource(
+    db: AsyncSession,
+    *,
+    course_id: uuid.UUID,
+    lesson_id: uuid.UUID,
+    resource_id: uuid.UUID,
+    instructor_id: uuid.UUID,
+) -> None:
+    await _assert_owns_course(db, course_id, instructor_id)
+    await _get_lesson_or_raise(db, lesson_id, course_id)
+    result = await db.execute(
+        select(LessonResource).where(
+            LessonResource.id == resource_id,
+            LessonResource.lesson_id == lesson_id,
+        )
+    )
+    resource = result.scalar_one_or_none()
+    is_file = resource is not None
+    if resource is None:
+        result = await db.execute(
+            select(LessonExternalResource).where(
+                LessonExternalResource.id == resource_id,
+                LessonExternalResource.lesson_id == lesson_id,
+            )
+        )
+        resource = result.scalar_one_or_none()
+    if resource is None:
+        raise ValueError("Resource not found in this lesson.")
+
+    await append_log(
+        db,
+        event_type=LogEventType.lesson_updated,
+        description=(
+            f"Resource '{resource.file_name if is_file else resource.title}' "
+            f"removed from lesson {lesson_id}"
+        ),
+        actor_id=instructor_id,
+        course_id=course_id,
+        metadata={"lesson_id": str(lesson_id), "resource_id": str(resource_id)},
+    )
+    await db.delete(resource)
+    await db.commit()
 
 
 # ──────────────────────────────────────────────────────────────────────────────

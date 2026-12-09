@@ -15,16 +15,23 @@ Yields SSE-formatted chunks via LangChain's astream().
 """
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import AsyncGenerator
 
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.models.course import Course, CourseStatus
 from app.models.lesson import Lesson
+from app.models.lesson_resource import LessonResource
+from app.schemas.ai import AIConversationMessage
+
+logger = logging.getLogger(__name__)
+
+_MAX_LESSON_CONTEXT_CHARS = 100_000
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -171,7 +178,30 @@ async def _build_lesson_context(db: AsyncSession, lesson_id: uuid.UUID) -> str:
     lesson = result.scalar_one_or_none()
     if not lesson:
         return "Lesson not found."
-    return f"Lesson title: {lesson.title}\n\nLesson content:\n{lesson.content or '(no content)'}"
+
+    resources_result = await db.execute(
+        select(LessonResource)
+        .where(
+            LessonResource.lesson_id == lesson_id,
+            LessonResource.content_type == "text/markdown",
+        )
+        .order_by(LessonResource.created_at, LessonResource.id)
+    )
+    sections = [
+        f"Lesson title: {lesson.title}\n\nLesson notes (Markdown):\n"
+        f"{lesson.content or '(no content)'}"
+    ]
+    for resource in resources_result.scalars():
+        markdown = resource.data.decode("utf-8-sig")
+        sections.append(f"Attached Markdown file ({resource.file_name}):\n{markdown}")
+
+    context = "\n\n".join(sections)
+    if len(context) > _MAX_LESSON_CONTEXT_CHARS:
+        return (
+            context[:_MAX_LESSON_CONTEXT_CHARS]
+            + "\n\n[Lesson context truncated because it exceeds the AI context limit.]"
+        )
+    return context
 
 
 def _build_system_prompt(mode: str, context: str) -> str:
@@ -200,6 +230,7 @@ async def stream_ai_response(
     mode: str,
     question: str,
     lesson_id: uuid.UUID | None = None,
+    history: list[AIConversationMessage] | None = None,
 ) -> AsyncGenerator[str, None]:
     """
     Async generator — yields SSE-formatted chunks.
@@ -233,6 +264,12 @@ async def stream_ai_response(
         llm = _build_llm()
         messages = [
             SystemMessage(content=system_prompt),
+            *[
+                HumanMessage(content=message.content)
+                if message.role == "user"
+                else AIMessage(content=message.content)
+                for message in history or []
+            ],
             HumanMessage(content=question),
         ]
 
@@ -242,7 +279,8 @@ async def stream_ai_response(
                 safe = text.replace("\n", "\\n")
                 yield f"data: {safe}\n\n"
 
-    except Exception as exc:
-        yield f"data: Error: {exc}\n\n"
+    except Exception:
+        logger.exception("AI response generation failed")
+        yield "event: error\ndata: The AI assistant could not complete this request. Check backend logs.\n\n"
 
     yield "data: [DONE]\n\n"

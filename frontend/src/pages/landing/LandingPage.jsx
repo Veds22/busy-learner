@@ -30,7 +30,7 @@ function SectionLabel({ children, light }) {
 
 export default function LandingPage() {
   return (
-    <div className="bg-white dark:bg-[#0D0F1C] text-slate-900 dark:text-white overflow-x-hidden transition-colors duration-300">
+    <div className="bg-white dark:bg-[#151823] text-slate-900 dark:text-white overflow-x-hidden transition-colors duration-300">
 
       <style>{`
         @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
@@ -56,7 +56,7 @@ export default function LandingPage() {
       {/* ══ HERO ══ */}
       <section
         className="relative min-h-screen flex items-center pt-16 overflow-hidden
-                   bg-[#0D0F1C] dark:bg-[#0D0F1C]"
+                   bg-[#151823] dark:bg-[#151823]"
         aria-label="Hero"
       >
         <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
@@ -90,7 +90,7 @@ export default function LandingPage() {
               <div className="flex items-center gap-4 mt-7">
                 <div className="flex" aria-hidden="true">
                   {[['JD','bg-brand-700'],['MK','bg-purple-700'],['SR','bg-cyan-700'],['AL','bg-red-700']].map(([initials, bg], i) => (
-                    <div key={i} className={`w-8 h-8 rounded-full border-2 border-[#0D0F1C] flex items-center justify-center text-[11px] font-semibold text-white ${bg} ${i > 0 ? '-ml-2' : ''}`}>
+                    <div key={i} className={`w-8 h-8 rounded-full border-2 border-[#151823] flex items-center justify-center text-[11px] font-semibold text-white ${bg} ${i > 0 ? '-ml-2' : ''}`}>
                       {initials}
                     </div>
                   ))}
@@ -121,7 +121,7 @@ export default function LandingPage() {
       </div>
 
       {/* ══ PROBLEM ══ */}
-      <section className="py-24 bg-white dark:bg-[#0D0F1C] transition-colors duration-300" id="problem" aria-labelledby="problem-heading">
+      <section className="py-24 bg-white dark:bg-[#151823] transition-colors duration-300" id="problem" aria-labelledby="problem-heading">
         <div className="max-w-6xl mx-auto px-6">
           <Reveal>
             <div className="max-w-xl mb-14">
@@ -193,7 +193,7 @@ export default function LandingPage() {
       </section>
 
       {/* ══ FEATURES ══ */}
-      <section className="py-24 bg-white dark:bg-[#0D0F1C] transition-colors duration-300" id="features" aria-labelledby="features-heading">
+      <section className="py-24 bg-white dark:bg-[#151823] transition-colors duration-300" id="features" aria-labelledby="features-heading">
         <div className="max-w-6xl mx-auto px-6">
           <Reveal>
             <div className="max-w-lg mb-14">
@@ -251,7 +251,7 @@ export default function LandingPage() {
       </section>
 
       {/* ══ TESTIMONIALS ══ */}
-      <section className="py-24 bg-white dark:bg-[#0D0F1C] transition-colors duration-300" id="testimonials" aria-labelledby="testi-heading">
+      <section className="py-24 bg-white dark:bg-[#151823] transition-colors duration-300" id="testimonials" aria-labelledby="testi-heading">
         <div className="max-w-6xl mx-auto px-6">
           <Reveal>
             <div className="max-w-md mb-14">
@@ -304,7 +304,7 @@ export default function LandingPage() {
 
             {/* Free */}
             <Reveal>
-              <div className="bg-white dark:bg-[#0D0F1C] border border-slate-200 dark:border-white/[0.08] rounded-2xl p-8">
+              <div className="bg-white dark:bg-[#151823] border border-slate-200 dark:border-white/[0.08] rounded-2xl p-8">
                 <p className="text-xs font-medium text-slate-400 mb-3">Free</p>
                 <div className="text-4xl font-semibold tracking-tight text-slate-900 dark:text-white mb-1">
                   ₹0 <span className="text-base font-normal text-slate-400">forever</span>
@@ -326,7 +326,7 @@ export default function LandingPage() {
 
             {/* Pro */}
             <Reveal delay={80}>
-              <div className="relative bg-white dark:bg-[#0D0F1C] border border-brand-500 rounded-2xl p-8" style={{ background: 'linear-gradient(135deg,rgba(79,70,229,.08),rgba(79,70,229,.02))' }}>
+              <div className="relative bg-white dark:bg-[#151823] border border-brand-500 rounded-2xl p-8" style={{ background: 'linear-gradient(135deg,rgba(79,70,229,.08),rgba(79,70,229,.02))' }}>
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-brand-600 text-white text-xs font-semibold px-4 py-1 rounded-full whitespace-nowrap">Most popular</div>
                 <p className="text-xs font-medium text-slate-400 mb-3">Pro</p>
                 <div className="text-4xl font-semibold tracking-tight text-slate-900 dark:text-white mb-1">
@@ -349,7 +349,7 @@ export default function LandingPage() {
 
             {/* Teams */}
             <Reveal delay={160}>
-              <div className="bg-white dark:bg-[#0D0F1C] border border-slate-200 dark:border-white/[0.08] rounded-2xl p-8">
+              <div className="bg-white dark:bg-[#151823] border border-slate-200 dark:border-white/[0.08] rounded-2xl p-8">
                 <p className="text-xs font-medium text-slate-400 mb-3">Teams</p>
                 <div className="text-4xl font-semibold tracking-tight text-slate-900 dark:text-white mb-1">
                   ₹299 <span className="text-base font-normal text-slate-400">/seat/mo</span>
@@ -373,7 +373,7 @@ export default function LandingPage() {
       </section>
 
       {/* ══ FINAL CTA ══ */}
-      <section className="py-24 bg-white dark:bg-[#0D0F1C] transition-colors duration-300" aria-label="Call to action">
+      <section className="py-24 bg-white dark:bg-[#151823] transition-colors duration-300" aria-label="Call to action">
         <div className="max-w-6xl mx-auto px-6">
           <Reveal>
             <div className="relative overflow-hidden rounded-3xl border border-brand-200 dark:border-brand-600/25 p-16 text-center transition-colors" style={{ background: 'linear-gradient(135deg,rgba(79,70,229,.1),rgba(16,185,129,.04))' }}>

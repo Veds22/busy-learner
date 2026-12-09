@@ -8,8 +8,8 @@ export default function LessonList({ lessons = [], currentId, completedIds = [],
   const p     = pct(done, total)
 
   return (
-    <aside className="flex flex-col bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden" aria-label="Lesson list">
-      <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800">
+    <aside className="flex max-h-56 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-800 lg:max-h-[calc(100dvh-7rem)]" aria-label="Lesson list">
+      <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-700">
         <p className="text-xs font-medium text-zinc-400 uppercase tracking-wide mb-2">Lessons</p>
         <div className="prog-track mb-1">
           <div className="prog-fill" style={{ width: `${p}%` }} />

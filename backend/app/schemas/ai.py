@@ -6,7 +6,12 @@ from __future__ import annotations
 from typing import Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
+
+
+class AIConversationMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=6000)
 
 
 class AskRequest(BaseModel):
@@ -14,6 +19,7 @@ class AskRequest(BaseModel):
     question: str
     course_id: Optional[UUID] = None   # informational; not used server-side yet
     lesson_id: Optional[UUID] = None   # required when mode == "lesson_qa"
+    history: list[AIConversationMessage] = Field(default_factory=list, max_length=20)
 
     @field_validator("question")
     @classmethod

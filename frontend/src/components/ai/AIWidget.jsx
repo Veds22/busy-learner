@@ -16,7 +16,7 @@ export default function AIWidget({ courseId, lessonId }) {
     <>
       {/* Floating button */}
       <button
-        className="fixed bottom-6 right-6 w-13 h-13 w-[52px] h-[52px] rounded-full bg-brand-600 text-white flex items-center justify-center shadow-lg hover:bg-brand-700 transition-all hover:scale-105 active:scale-95 z-50"
+        className="fixed bottom-4 right-4 z-50 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-brand-600 text-white shadow-lg transition-all hover:scale-105 hover:bg-brand-700 active:scale-95 sm:bottom-6 sm:right-6"
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? 'Close AI assistant' : 'Open AI assistant'}
         aria-expanded={open}
@@ -25,21 +25,24 @@ export default function AIWidget({ courseId, lessonId }) {
       </button>
 
       {/* Chat panel */}
-      {open && (
-        <div
-          className="fixed bottom-24 right-6 w-[360px] h-[460px] flex flex-col bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-xl z-40 overflow-hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="AI assistant"
-        >
+      <div
+        className={clsx(
+          'fixed inset-x-3 bottom-20 z-40 flex h-[min(460px,80vh)] max-h-[calc(100dvh-6rem)] min-h-0 flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-700 dark:bg-zinc-800 sm:inset-x-auto sm:bottom-24 sm:right-6 sm:h-[460px] sm:w-[360px]',
+          !open && 'hidden',
+        )}
+        role="dialog"
+        aria-modal={open}
+        aria-hidden={!open}
+        aria-label="AI assistant"
+      >
           {/* Header */}
-          <div className="flex items-center gap-2.5 px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 flex-shrink-0">
+          <div className="flex items-center gap-2.5 px-4 py-3 border-b border-zinc-200 dark:border-zinc-700 flex-shrink-0">
             <div className="w-7 h-7 rounded-full bg-brand-600 flex items-center justify-center flex-shrink-0">
               <Sparkles size={13} className="text-white" />
             </div>
             <div className="flex-1">
               <p className="text-sm font-semibold">AI assistant</p>
-              <p className="text-[11px] text-zinc-400">Gemini 2.0 Flash · SSE streaming</p>
+              <p className="text-[11px] text-zinc-400">AI assistant · SSE streaming</p>
             </div>
             {/* Mode toggle */}
             <div className="flex gap-1 bg-zinc-100 dark:bg-zinc-800 rounded-lg p-1">
@@ -63,8 +66,7 @@ export default function AIWidget({ courseId, lessonId }) {
 
           {/* Chat */}
           <AIChat mode={mode} courseId={courseId} lessonId={lessonId} />
-        </div>
-      )}
+      </div>
     </>
   )
 }
